@@ -34,9 +34,6 @@ ce1f9cd6f9d7b2fbd9980637f1fe57ec57f56e0b duplicate of fork b9d0ecc
 7b529725ef8f43dd63cc86fcc1e20bd8a62a7181 duplicate of fork 8a32562 (same smart_grid key)
 8ba79e75d081d42aec006047f52065d7718b5a4f ported by hand as fork 228bcfe
 
-# Not for this fork's appliances.
-aea14b6f5dadb800a3373e400ae29f547cf062fb dishwasher programme select
-
 # Reviewed 2026-11-16.
 813586e23039624cd08fbd728c5e673f67f82a4c duplicate of fork 99bf9ae (push keeps the poll schedule)
 849e65bbc8930c5bb032c56c0be1cf07bd0a13e0 rejected /State writes ported as fork ad9d366; oven DOP2 stop fallback not needed
