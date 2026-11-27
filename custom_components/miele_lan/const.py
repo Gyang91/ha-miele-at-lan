@@ -79,11 +79,16 @@ PROCESS_ACTION_PAUSE = 3
 # Start needs Status == waiting_to_start, or Status == programmed with
 # mobile start on and no delayed start queued.
 STATUS_OFF = 1
+STATUS_ON = 2
 STATUS_PROGRAMMED = 3
 STATUS_WAITING_TO_START = 4
 STATUS_IN_USE = 5
 STATUS_PAUSE = 6
 STATUS_PROGRAM_ENDED = 7
+
+# A programme can be picked while the appliance is on or already has one
+# programmed, never while it waits for a delayed start, runs or is paused.
+PROGRAM_SELECTABLE_STATUSES = frozenset({STATUS_ON, STATUS_PROGRAMMED})
 
 # DOP2 GLOBAL_USER_REQ leaf — universal across oven, laundry, dishwasher.
 USER_REQUEST_UNIT = 2
