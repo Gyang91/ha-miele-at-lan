@@ -6,6 +6,7 @@ waited for the removal.
 """
 
 import asyncio
+from types import SimpleNamespace
 import sys
 from pathlib import Path
 
@@ -152,7 +153,7 @@ def _remove(monkeypatch, raws: dict[str, _Raw]) -> None:
     )
     monkeypatch.setattr(integration.ir, "async_delete_issue", lambda *a, **k: None)
     entry = _Entry({f"{i:012d}": ip for i, ip in enumerate(raws)})
-    asyncio.run(integration.async_remove_entry(object(), entry))
+    asyncio.run(integration.async_remove_entry(SimpleNamespace(data={}), entry))
 
 
 def test_removal_gives_up_on_an_appliance_that_does_not_answer(monkeypatch) -> None:
