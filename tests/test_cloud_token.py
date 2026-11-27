@@ -80,6 +80,8 @@ def _flow(monkeypatch) -> MieleLanConfigFlow:
     import custom_components.miele_lan.config_flow as config_flow
 
     monkeypatch.setattr(config_flow, "fetch_groupkey", _groupkey)
+    # Home Assistant's shared HTTP session; no Home Assistant runs here.
+    monkeypatch.setattr(config_flow, "async_get_clientsession", lambda hass: object())
     monkeypatch.setattr(MieleLanConfigFlow, "_lan_group_ids", _no_lan_groups)
     monkeypatch.setattr(MieleLanConfigFlow, "async_set_unique_id", _unique_id)
     monkeypatch.setattr(
