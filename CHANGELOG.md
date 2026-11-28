@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.22.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.21.3...v1.22.0) (2026-11-28)
+
+
+### Features
+
+* **cloud:** Add Israel to the cloud pairing countries ([bfe3d4f](https://github.com/Gyang91/ha-miele-at-lan/commit/bfe3d4ff87af894130fd090b0d3ab77b32bf7966))
+* **discovery:** Find semi-professional appliances announced as _mielesemiprof._tcp ([a3f6d0a](https://github.com/Gyang91/ha-miele-at-lan/commit/a3f6d0a12f70a2a158c2a37b620e4eac3920dee5))
+* **enums:** Add programme names for the H6860BP, the DGC 6860 D and the TMR840WP ([f5284e0](https://github.com/Gyang91/ha-miele-at-lan/commit/f5284e0b23e871d0bc7d9e381b9821bbb8600b85))
+* **fan:** Add the second boost level on hoods that have one ([fba2ca0](https://github.com/Gyang91/ha-miele-at-lan/commit/fba2ca0a62fe9138d2af3a821417cadeee2fdd16))
+* **light:** Dim the hood light on hoods that report a dimmable light ([6d3eb55](https://github.com/Gyang91/ha-miele-at-lan/commit/6d3eb55d88011325d2f64dac66e0571791ba7f08))
+* **sensor:** Read the hours of operation on washers and dryers ([0bd66d1](https://github.com/Gyang91/ha-miele-at-lan/commit/0bd66d1855ed36e66ea95d20d0d6237ba58afb6b))
+
+
+### Bug Fixes
+
+* **config_flow:** Never offer a Home Assistant push listener as a new appliance ([ccc39fe](https://github.com/Gyang91/ha-miele-at-lan/commit/ccc39fe473896e11a8fc4780205cd5a9f886eff2))
+* **sensor:** Name the standby state in which the appliance cannot be switched on ([9d9d7ec](https://github.com/Gyang91/ha-miele-at-lan/commit/9d9d7ecb9bf5d9664d5d4e03712b63d137c1c955))
+* **services:** Refuse a programme selection while the appliance is not on or programmed ([3fdd060](https://github.com/Gyang91/ha-miele-at-lan/commit/3fdd06016914ca88c460d1bb2cf3aeea3d8ac730))
+* **setup:** Clean up on appliances found over mDNS when the integration is removed ([25332f7](https://github.com/Gyang91/ha-miele-at-lan/commit/25332f7a0b4923a2ab3bc08e7f10c0f50ec82124))
+
+
+### Code Refactoring
+
+* **api:** Remove the unused write for hood settings ([a307d10](https://github.com/Gyang91/ha-miele-at-lan/commit/a307d108428e5192203c7e77cee81a8e8c1f64f4))
+* **setup:** Use Home Assistant's shared HTTP session ([372fc05](https://github.com/Gyang91/ha-miele-at-lan/commit/372fc05ec2a25415c5c969bfe38d20d79495f082))
+
 ## [1.21.3](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.21.2...v1.21.3) (2026-11-28)
 
 
