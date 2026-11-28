@@ -19,11 +19,15 @@ import asyncio
 import datetime as dt
 import json
 import logging
+import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
+
+from asyncmiele.exceptions.network import NetworkConnectionError, NetworkTimeoutError
 
 from .api import MieleLanClient
 from .enrollment_report import FailedDevice, refine_failure_reason
@@ -272,58 +276,77 @@ async def cleanup_stale_subscriptions(
     Returns the number of slots deleted. Best-effort; failures are logged
     but don't abort.
     """
-    deleted = 0
+    def stale(callback: str) -> bool:
+        return any(
+            f != our_ha_fab for f in re.findall(r"Devices/(000999\d{6})/", callback)
+        )
+
     try:
-        client = MieleLanClient.from_hex(host_ip, group_id_hex, group_key_hex, fab,
-                                          timeout=6.0)
-        async with client as c:
+        async with MieleLanClient.from_hex(
+            host_ip, group_id_hex, group_key_hex, fab, timeout=6.0
+        ) as c:
             # Slot IDs are monotonic, never reused, so we scan a wide range
             # (live observation: typical max ≤ 32). Stop once we've seen many
             # consecutive 404s to bound the scan.
-            misses = 0
-            for n in range(1, 64):
-                try:
-                    st, body = await c.raw._request_bytes(
-                        "GET", f"/Subscriptions/{n}/",
-                        allowed_status=(200, 404),
-                    )
-                except Exception:
-                    misses += 1
-                    if misses >= 16:
-                        break
-                    continue
-                if st != 200:
-                    misses += 1
-                    if misses >= 16:
-                        break
-                    continue
-                misses = 0
-                txt = body.decode("utf-8", errors="replace")
-                # HA-listener-fab regex: contains "Devices/000999XXXXXX/" but
-                # not Devices/{our_ha_fab}/
-                import re
-                ha_fabs = set(re.findall(r"Devices/(000999\d{6})/", txt))
-                stale = any(f != our_ha_fab for f in ha_fabs)
-                if not stale:
-                    continue
-                try:
-                    await c.raw._request_bytes(
-                        "DELETE", f"/Subscriptions/{n}/",
-                        allowed_status=(200, 204, 404),
-                    )
-                    deleted += 1
-                    _LOGGER.info(
-                        "[%s] deleted stale subscription slot %d (HA fab %s)",
-                        fab, n, ",".join(ha_fabs),
-                    )
-                except Exception as err:
-                    _LOGGER.debug(
-                        "[%s] couldn't delete stale slot %d: %s", fab, n, err,
-                    )
-    except Exception as err:
+            return await delete_subscriptions(c.raw, fab, stale, max_misses=16)
+    except Exception as err:  # noqa: BLE001
         _LOGGER.warning(
             "[%s @ %s] stale-subscription cleanup failed: %s", fab, host_ip, err,
         )
+        return 0
+
+
+# Highest /Subscriptions/<n>/ slot walked.
+SUBSCRIPTION_SLOTS = 63
+TRANSPORT_ERRORS = (NetworkConnectionError, NetworkTimeoutError)
+
+
+async def delete_subscriptions(
+    raw: Any,
+    fab: str,
+    should_delete: Callable[[str], bool],
+    *,
+    max_misses: int | None = None,
+) -> int:
+    """DELETE every `/Subscriptions/<n>/` slot whose body matches `should_delete`.
+
+    Returns the number of slots deleted. A transport error (the appliance is
+    off or unreachable) propagates at once: every further slot would only
+    wait out the same timeout. Other errors skip that slot. With `max_misses`,
+    the walk ends after that many empty slots in a row.
+    """
+    deleted = 0
+    misses = 0
+    for n in range(1, SUBSCRIPTION_SLOTS + 1):
+        try:
+            st, body = await raw._request_bytes(
+                "GET", f"/Subscriptions/{n}/",
+                allowed_status=(200, 404),
+            )
+        except TRANSPORT_ERRORS:
+            raise
+        except Exception:  # noqa: BLE001
+            st, body = None, b""
+        if st != 200:
+            misses += 1
+            if max_misses is not None and misses >= max_misses:
+                break
+            continue
+        misses = 0
+        if not should_delete(body.decode("utf-8", errors="replace")):
+            continue
+        try:
+            await raw._request_bytes(
+                "DELETE", f"/Subscriptions/{n}/",
+                allowed_status=(200, 204, 404),
+            )
+        except TRANSPORT_ERRORS:
+            raise
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("[%s] couldn't delete subscription slot %d: %s", fab, n, err)
+            continue
+        deleted += 1
+        _LOGGER.info("[%s] deleted subscription slot %d", fab, n)
     return deleted
 
 
