@@ -189,6 +189,8 @@ Start needs remote control enabled on the appliance, and is refused while mobile
 
 ## Troubleshooting
 
+**Asking for help with an appliance.** Settings → Devices & services → **Miele@LAN** → ⋮ → **Download diagnostics**, and attach the file. It contains no keys, household ID or serial numbers.
+
 **Appliance not discovered.** Check that HA receives Miele mDNS (HA terminal app or SSH):
 
 ```sh
@@ -233,7 +235,7 @@ Parser and protocol tests need no running Home Assistant.
 
 ## Fork changes
 
-Differences from upstream [tiehfood/ha-miele-at-lan](https://github.com/tiehfood/ha-miele-at-lan). The fork branched at v1.17.1 and takes upstream changes by cherry-pick, not merge; the upstream fixes that apply to this fork, up to v1.28.0, are included.
+Differences from upstream [tiehfood/ha-miele-at-lan](https://github.com/tiehfood/ha-miele-at-lan). The fork branched at v1.17.1 and takes upstream changes by cherry-pick, not merge; the upstream fixes that apply to this fork, up to v1.34.0, are included.
 
 | Area | Change |
 |---|---|
@@ -243,6 +245,8 @@ Differences from upstream [tiehfood/ha-miele-at-lan](https://github.com/tiehfood
 | New sensors | Program start / end time (all cycle appliances), Smart Grid, energy and water per program and lifetime. |
 | New controls | Power switch for tumble dryers. |
 | Reliability | All network errors reported readably; one request at a time per appliance. A command the appliance acknowledges but refuses (a `Failure` entry) is reported as an error instead of looking successful. |
+| Diagnostics | **Download diagnostics** on the Miele@LAN entry (Settings → Devices & services → Miele@LAN → ⋮). It shows what decides an appliance's entities: protocol version, WiFi module, firmware, the raw `/State` and the length of its `ExtendedState`. Keys, the household ID and serial numbers are removed. |
+| Security | No Miele cloud token is stored or renewed after setup. Removing the integration gives up on an appliance that does not answer instead of waiting minutes. Push signatures are being checked in two stages: stage 1 (now) only records in the diagnostics which signature form each push matches and rejects nothing; stage 2 will reject pushes that are unsigned, altered or replayed, once stage 1 has confirmed the form on real appliances. |
 | Code | Typed `entry.runtime_data`, shared error mapping, unused imports removed. |
 | Maintenance | Weekly upstream sync: upstream commits that apply cleanly are cherry-picked, tested and merged through a pull request; the rest is listed in the *Upstream changes to review* issue for a manual port (skipped ones in `.github/upstream-ignore.txt`), release-please releases, CI (Python 3.14 / HA 2026.11), HACS + hassfest validation, daily security audit (pip-audit, OSV-Scanner, Gitleaks, dependency review), Dependabot. |
 
