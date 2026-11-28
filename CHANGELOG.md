@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.23.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.22.0...v1.23.0) (2026-11-28)
+
+
+### Features
+
+* **diagnostics:** Download diagnostics, with every secret removed ([0ef80c5](https://github.com/Gyang91/ha-miele-at-lan/commit/0ef80c5810d35867746e2da292f17c91e68818be))
+* **push:** Record which signature form each push matches ([c790aca](https://github.com/Gyang91/ha-miele-at-lan/commit/c790aca084ca95ca2bc01844cb2f69152ed0f8e4))
+
 ## [1.22.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.21.3...v1.22.0) (2026-11-28)
 
 
