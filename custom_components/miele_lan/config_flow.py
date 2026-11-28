@@ -47,7 +47,6 @@ from .const import (
     CONF_GROUP_KEY,
     CONF_HA_FAB,
     CONF_HA_PORT,
-    CONF_REFRESH_TOKEN,
     CONF_REGION,
     CONF_STATIC_IPS,
     DEFAULT_HA_PUSH_PORT,
@@ -179,8 +178,7 @@ class MieleLanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 _LOGGER.warning("token exchange failed: %s", err)
                 return self.async_abort(reason="oauth_failed")
             access = tokens.get("access_token")
-            refresh = tokens.get("refresh_token")
-            if not access or not refresh:
+            if not access:
                 return self.async_abort(reason="oauth_failed")
             try:
                 # No region argument: let fetch_groupkey find the backend that
@@ -203,7 +201,6 @@ class MieleLanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 "flow_kind": "cloud",
                 CONF_COUNTRY: self._challenge.cc,
                 CONF_REGION: groupkey.region,
-                CONF_REFRESH_TOKEN: refresh,
                 CONF_GROUP_ID: groupkey.group_id,
                 CONF_GROUP_KEY: groupkey.group_key,
                 CONF_DEVICES: groupkey.devices,
@@ -216,15 +213,14 @@ class MieleLanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_cloud_tokens(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Power-user path: paste access_token + refresh_token already obtained
-        from a Miele OAuth flow against `prod.map.miele-iot.com`. We skip code-exchange
+        """Power-user path: paste an access_token already obtained from a Miele
+        OAuth flow against `prod.map.miele-iot.com`. We skip code-exchange
         entirely and go straight to fetch_groupkey()."""
         errors: dict[str, str] = {}
         if user_input is not None:
             cc = user_input[CONF_COUNTRY]
             access = (user_input.get("access_token") or "").strip()
-            refresh = (user_input.get(CONF_REFRESH_TOKEN) or "").strip()
-            if not access or not refresh:
+            if not access:
                 errors["base"] = "invalid_token"
             else:
                 async with aiohttp.ClientSession() as session:
@@ -244,7 +240,6 @@ class MieleLanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         "flow_kind": "cloud",
                         CONF_COUNTRY: cc,
                         CONF_REGION: groupkey.region,
-                        CONF_REFRESH_TOKEN: refresh,
                         CONF_GROUP_ID: groupkey.group_id,
                         CONF_GROUP_KEY: groupkey.group_key,
                         CONF_DEVICES: groupkey.devices,
@@ -259,7 +254,6 @@ class MieleLanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Required(CONF_COUNTRY, default="de"): vol.In(
                         sorted(CONSUMER_CLIENT_IDS)
                     ),
-                    vol.Required(CONF_REFRESH_TOKEN): str,
                     vol.Required("access_token"): str,
                 }
             ),
@@ -317,7 +311,6 @@ class MieleLanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             "flow_kind": "cloud",   # runtime identical
                             CONF_COUNTRY: "",       # no cloud auth
                             CONF_REGION: "",
-                            CONF_REFRESH_TOKEN: "",
                             CONF_GROUP_ID: g_id.upper(),
                             CONF_GROUP_KEY: g_key.upper(),
                             CONF_DEVICES: cloud_devices,

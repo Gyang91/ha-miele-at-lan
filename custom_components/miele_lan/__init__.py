@@ -16,7 +16,6 @@ import asyncio
 import logging
 from typing import Any
 
-import aiohttp
 from homeassistant.components import zeroconf as ha_zeroconf
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -25,10 +24,8 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import issue_registry as ir
 
 from .api import MieleLanClient
-from .cloud import refresh_access_token
 from .const import (
     CONF_ADVERTISE_ADDRESS,
-    CONF_COUNTRY,
     CONF_DEVICES,
     CONF_GROUP_ID,
     CONF_GROUP_KEY,
@@ -85,7 +82,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: MieleLanConfigEntry) -> 
             entry.entry_id,
         )
         return False
+    _drop_refresh_token(hass, entry)
     return await _setup_cloud(hass, entry)
+
+
+def _drop_refresh_token(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove the Miele cloud refresh token older versions stored.
+
+    Nothing at runtime talks to the cloud: the household GroupKey is fetched
+    once, during setup. Keeping a live cloud credential (and renewing it every
+    50 minutes) gave nothing in return.
+    """
+    if CONF_REFRESH_TOKEN in entry.data:
+        data = {k: v for k, v in entry.data.items() if k != CONF_REFRESH_TOKEN}
+        hass.config_entries.async_update_entry(entry, data=data)
 
 
 def _merge_mdns_adoptions(
@@ -374,12 +384,7 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
         _LOGGER.info(line)
         ir.async_delete_issue(hass, DOMAIN, issue_id)
 
-    # Both are released by Home Assistant itself when the entry unloads: an
-    # entry background task is cancelled, and async_on_unload runs the unsub.
-    if entry.data.get(CONF_REFRESH_TOKEN):
-        entry.async_create_background_task(
-            hass, _token_refresh_loop(hass, entry), name=f"{DOMAIN}_token_refresh"
-        )
+    # Released by Home Assistant itself when the entry unloads.
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     entry.runtime_data = runtime
     # Entities gated on ident fields (hood fan, hood filters, extractor speed)
@@ -395,28 +400,6 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Options flow changed the static-IP map — reload so it takes effect."""
     await hass.config_entries.async_reload(entry.entry_id)
-
-
-async def _token_refresh_loop(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Refresh the access_token every ~50min; rotate refresh_token if Gigya does."""
-    cc = entry.data[CONF_COUNTRY]
-    while True:
-        await asyncio.sleep(50 * 60)
-        refresh = entry.data.get(CONF_REFRESH_TOKEN)
-        if not refresh:
-            return
-        try:
-            async with aiohttp.ClientSession() as session:
-                tokens = await refresh_access_token(session, cc, refresh)
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("token refresh failed: %s — retrying next cycle", err)
-            continue
-        new_refresh = tokens.get("refresh_token") or refresh
-        if new_refresh != refresh:
-            hass.config_entries.async_update_entry(
-                entry, data={**entry.data, CONF_REFRESH_TOKEN: new_refresh}
-            )
-            _LOGGER.debug("refresh token rotated")
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
