@@ -31,14 +31,14 @@ Fork of [tiehfood/ha-miele-at-lan](https://github.com/tiehfood/ha-miele-at-lan).
 
 | Family | Models | Sensors | Controls |
 |---|---|---|---|
-| **Oven** (incl. steam, combi, microwave) | H7560BP, H7164BP, DGC7860HCXL, DGM7440, … | status, program, phase, remaining/elapsed/start-in, program start/end time, progress, finish time, cavity & core temps, target & core-target, door, signals, light | stop, wake, power, light |
+| **Oven** (incl. steam, combi, microwave) | H7560BP, H7164BP, DGC7860HCXL, DGM7440, … | status, program, phase, remaining/elapsed/start-in, program start/end time, progress, finish time, cavity & core temps, target & core-target, door, signals, light, hours of operation | stop, wake, power, light |
 | **Hob** | KM7576, KM7895 FL induction, induction + extractor | per-zone power (1..12 incl. ½ steps, boost/boost+, keep-warm), residual heat, timer, status | — |
 | **Dishwasher** | G7000 series, semi-pro/professional | status, program, phase, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, AutoDos, salt, rinse aid, lifetime energy & water ¹ | start / stop / pause / resume, wake, power |
-| **Washing machine** | WWG/WWV/WWI/WTV series | status, program, phase, spin speed, target temp, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, Smart Grid, TwinDos levels & Wash2Dry ¹ | start / stop, wake |
-| **Tumble dryer** | TWC/TWV/TMV series | status, program, phase, drying step, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, Smart Grid, Wash2Dry, energy per program & lifetime ¹ | start / stop, wake, power ² |
+| **Washing machine** | WWG/WWV/WWI/WTV series | status, program, phase, spin speed, target temp, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, Smart Grid, TwinDos levels & Wash2Dry ¹, hours of operation | start / stop, wake |
+| **Tumble dryer** | TWC/TWV/TMV series | status, program, phase, drying step, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, Smart Grid, Wash2Dry, energy per program & lifetime ¹, hours of operation | start / stop, wake, power ² |
 | **Fridge / freezer / fridge-freezer** | KF 7772 B, K 7000, KFN, KFNS, … | per-zone current & target temp, per-zone door, SuperCool, SuperFreeze, failure | — (see [Limitations](#limitations)) |
 | **Wine cabinet** | KWT 6000, KWNS, KWTUS, wine + freezer | per-zone temp, per-zone door, light state | — (see [Limitations](#limitations)) |
-| **Hood / range vent** | DA series, EK039W | fan step, light state, grease & charcoal filter saturation ³ | fan (off / 1-3 / boost) ³, fan run-on time ³, light, power ⁴ |
+| **Hood / range vent** | DA series, EK039W | fan step, light state, grease & charcoal filter saturation ³ | fan (off / 1-3 / boost, boost 2 where the hood has it) ³, fan run-on time ³, light (dimmable where the hood reports it), power ⁴ |
 | **Coffee system** | CVA series | status | wake, power, light |
 | **Dish warmer** | ESW series | status, door | wake, power |
 
@@ -97,11 +97,11 @@ Factory-fresh appliances: run `python tools/miele_lan_provision.py` first. It wr
 
 ### Supported countries (cloud pairing)
 
-Every sales company Miele's MAP gateway serves (49 at the time of writing):
+Every sales company Miele's MAP gateway serves (50 at the time of writing):
 
 ```
-ae at au be bg br ca ch cl cn cy cz de dk ee es fi fr gb gr hk hr hu ie in it jp kr
-lt lu lv mx my nl no nz pl pt ro rs se sg si sk th tr ua us za
+ae at au be bg br ca ch cl cn cy cz de dk ee es fi fr gb gr hk hr hu ie il in it jp
+kr lt lu lv mx my nl no nz pl pt ro rs se sg si sk th tr ua us za
 ```
 
 Check against the live gateway:
@@ -183,8 +183,9 @@ Start needs remote control enabled on the appliance, and is refused while mobile
 - **No reliable program selection.** Start runs the program chosen on the panel. The experimental `miele_lan.select_program` service (**Select programme (experimental)**) writes a program number to DOP2 `2/1577`, the way the Miele app does, but never starts it. It returns the HTTP status and the leaf before and after, so you can see whether your appliance accepts it.
 - **No firmware update trigger.** `/Update/` is read-only.
 - **`Mobile Controllable`** must be enabled on the panel for writes to cycle appliances (oven, dishwasher, washer, dryer).
-- **One household per HA install.**
-- **mDNS required.** HA and the appliances must share a broadcast domain (same VLAN, no Docker bridge, no IoT-VLAN isolation).
+- **One household per HA install, and one HA install per household.** If two Home Assistant installs run Miele@LAN on the same appliances, each removes the other's push registration when it starts; the other then falls back to polling.
+- **Removing Miele@LAN** removes Home Assistant's registration from every appliance it has reached since Home Assistant started. An appliance that is switched off at that moment keeps it until the next setup clears it.
+- **mDNS required.** HA and the appliances must share a broadcast domain (same VLAN, no Docker bridge, no IoT-VLAN isolation). Semi-professional appliances (e.g. the PG8133 dishwasher) announce themselves as `_mielesemiprof._tcp` instead of `_mieleathome._tcp`; both are found.
 
 ## Troubleshooting
 
