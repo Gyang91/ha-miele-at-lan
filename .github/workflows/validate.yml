@@ -20,7 +20,7 @@ jobs:
     # so that run could only fail.
     if: ${{ github.event_name != 'pull_request' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: HACS validation
         uses: hacs/action@main
         with:
@@ -30,6 +30,6 @@ jobs:
     name: Hassfest
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Hassfest validation
         uses: home-assistant/actions/hassfest@master
