@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.21.3](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.21.2...v1.21.3) (2026-11-28)
+
+
+### Bug Fixes
+
+* **cloud:** Stop storing and renewing the Miele cloud refresh token ([e829376](https://github.com/Gyang91/ha-miele-at-lan/commit/e82937632be5a947262868ef40eefe61f698d327))
+* Stop entry removal waiting on an appliance that does not answer ([6909433](https://github.com/Gyang91/ha-miele-at-lan/commit/6909433d8cc93d12a9348f52c87cb246b21866ca))
+
 ## [1.21.2](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.21.1...v1.21.2) (2026-11-25)
 
 
