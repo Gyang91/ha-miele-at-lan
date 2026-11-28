@@ -159,6 +159,54 @@ def _decrypt_push(group_key: str, sig_hex: str, body: bytes) -> str | None:
         return None
 
 
+# Which parts of a push request its MieleH256 signature covers is not
+# verified for the appliances' pushes yet. Requests the integration sends are
+# signed over "METHOD\nhost/resource\ncontent-type\naccept\ndate\n" + body
+# (asyncmiele's build_auth_header); the appliances' pushes are assumed to
+# follow it, but the host spelling, the two headers and the body padding are
+# open. Stage 1 only records which combination matches; nothing is rejected
+# on it, so a wrong assumption can never drop a real push.
+def push_signature_variant(
+    *,
+    method: str,
+    path_qs: str,
+    headers: dict[str, str],
+    body: bytes,
+    group_key: str,
+    sig_hex: str,
+) -> str | None:
+    """Return the label of the canonical form the signature matches, or None."""
+    from cryptography.hazmat.backends import default_backend
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    if len(sig_hex) % 2:
+        sig_hex = "0" + sig_hex
+    sig = binascii.a2b_hex(sig_hex)
+    gk = bytes.fromhex(group_key)
+    padded = b""
+    if body:
+        decryptor = Cipher(
+            algorithms.AES(gk[: len(gk) // 2]), modes.CBC(sig[:16]), backend=default_backend()
+        ).decryptor()
+        padded = decryptor.update(body) + decryptor.finalize()
+
+    host = headers.get("Host", "")
+    hosts = {"host": host, "host-no-port": host.rsplit(":", 1)[0]}
+    resource = path_qs.lstrip("/")
+    date = headers.get("Date", "")
+    for host_label, host_value in hosts.items():
+        for ctype_label, ctype in (("ctype", headers.get("Content-Type", "")), ("no-ctype", "")):
+            for accept_label, accept in (("accept", headers.get("Accept", "")), ("no-accept", "")):
+                for body_label, plain in (("padded", padded), ("unpadded", padded.rstrip(b"\x20"))):
+                    canonical = (
+                        f"{method.upper()}\n{host_value}/{resource}\n{ctype}\n{accept}\n{date}\n"
+                    ).encode("utf-8") + plain
+                    expected = hmac.new(gk, canonical, hashlib.sha256).digest()
+                    if hmac.compare_digest(expected, sig):
+                        return ",".join((host_label, ctype_label, accept_label, body_label))
+    return None
+
+
 class MielePushListener:
     """HA-side SuperVision peer.
 
@@ -198,6 +246,14 @@ class MielePushListener:
         self._runner: web.AppRunner | None = None
         self._sub_slots: dict[str, int] = {}
         self._hostname = synthetic_mac_hostname(our_fab)
+        # Stage 1 of checking push signatures: counted, never enforced.
+        # Shown in the diagnostics download.
+        self.signature_checks: dict[str, Any] = {
+            "checked": 0,
+            "matched": {},
+            "unmatched": 0,
+            "last_unmatched": None,
+        }
 
     @property
     def hostname(self) -> str:
@@ -345,6 +401,43 @@ class MielePushListener:
         gid, sig = rest.split(":", 1)
         return gid, sig
 
+    def _record_signature(
+        self, request: web.Request, headers: dict[str, str], body: bytes, sig: str
+    ) -> None:
+        """Count which canonical form this push's signature matches. Never raises."""
+        stats = self.signature_checks
+        try:
+            variant = push_signature_variant(
+                method=request.method,
+                path_qs=request.path_qs,
+                headers=headers,
+                body=body,
+                group_key=self._group_key,
+                sig_hex=sig,
+            )
+        except Exception as err:  # noqa: BLE001 - stage 1 must never break a push
+            _LOGGER.debug("push signature check failed: %s", err)
+            return
+        stats["checked"] += 1
+        if variant is None:
+            stats["unmatched"] += 1
+            # What was signed, never the key or the signature itself.
+            stats["last_unmatched"] = {
+                "method": request.method,
+                "path": request.path,
+                "host": headers.get("Host", ""),
+                "content_type": headers.get("Content-Type", ""),
+                "accept": headers.get("Accept", ""),
+                "has_date": bool(headers.get("Date")),
+                "body_length": len(body),
+            }
+            _LOGGER.debug("push signature matched no known form on %s", request.path)
+            return
+        first = variant not in stats["matched"]
+        stats["matched"][variant] = stats["matched"].get(variant, 0) + 1
+        if first:
+            _LOGGER.info("push signature verified (form: %s)", variant)
+
     async def _emit(self, ev: PushEvent) -> None:
         try:
             await self._on_push(ev)
@@ -376,6 +469,8 @@ async def _handle_supervision_push(request: web.Request) -> web.Response:
     plain = None
     if gid.lower() == listener._group_id.lower() and sig and body:
         plain = _decrypt_push(listener._group_key, sig, body)
+    if plain is not None:
+        listener._record_signature(request, headers, body, sig)
     if plain is None:
         _LOGGER.warning(
             "push from %s on %s — decryption failed (group_id match=%s, sig_len=%d)",
