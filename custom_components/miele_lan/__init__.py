@@ -13,6 +13,7 @@ Two setup paths share most plumbing:
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from typing import Any
 
@@ -39,7 +40,9 @@ from .const import (
 from .coordinator import MieleLanCoordinator
 from .enrollment import (
     DeviceIpResolver,
+    TRANSPORT_ERRORS,
     cleanup_stale_subscriptions,
+    delete_subscriptions,
     enroll_all,
     mdns_discover_household,
     mdns_household_ids,
@@ -431,50 +434,50 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     }
     if not (group_id and group_key and ha_fab and static_ips):
         return
-    import json as _json
+    await asyncio.gather(
+        *(
+            _async_remove_appliance_subscriptions(ip, group_id, group_key, fab, ha_fab)
+            for fab, ip in static_ips.items()
+        )
+    )
 
-    for fab, ip in static_ips.items():
-        try:
-            async with MieleLanClient.from_hex(
-                ip, group_id, group_key, fab, timeout=6.0
-            ) as c:
-                # 1. Disable our SuperVision peer entry (idempotent on basic devices).
-                try:
-                    await c.raw._request_bytes(
-                        "PUT", f"/Devices/{fab}/SuperVision/{ha_fab}",
-                        body=_json.dumps({"Show": False, "Signal": False}).encode(),
-                        allowed_status=(200, 201, 202, 204, 400, 404),
-                    )
-                except Exception:
-                    pass
-                # 2. Walk /Subscriptions/ and DELETE every slot whose Callback
-                #    contains our ha_fab. We don't have to know slot numbers up
-                #    front — the device assigns them.
-                for n in range(1, 64):
-                    try:
-                        st, body = await c.raw._request_bytes(
-                            "GET", f"/Subscriptions/{n}/",
-                            allowed_status=(200, 404),
-                        )
-                    except Exception:
-                        continue
-                    if st != 200:
-                        continue
-                    txt = body.decode("utf-8", errors="replace")
-                    if ha_fab in txt:
-                        try:
-                            await c.raw._request_bytes(
-                                "DELETE", f"/Subscriptions/{n}/",
-                                allowed_status=(200, 204, 404),
-                            )
-                            _LOGGER.info(
-                                "[%s] removed subscription slot %d on entry removal",
-                                fab, n,
-                            )
-                        except Exception:
-                            pass
-        except Exception as err:
-            _LOGGER.warning(
-                "[%s @ %s] subscription cleanup failed on entry removal: %s",
-                fab, ip, err,
-            )
+
+async def _async_remove_appliance_subscriptions(
+    ip: str, group_id: str, group_key: str, fab: str, ha_fab: str
+) -> None:
+    """Disable our SuperVision entry and delete our subscriptions on one appliance.
+
+    Best-effort. An appliance that does not answer (switched off, off the
+    network) is given up on at the first transport error: walking every slot
+    would wait out one timeout per slot, minutes in all, while Home Assistant
+    waits for the removal to finish.
+    """
+    try:
+        async with MieleLanClient.from_hex(
+            ip, group_id, group_key, fab, timeout=6.0
+        ) as c:
+            # 1. Disable our SuperVision peer entry (idempotent on basic devices).
+            try:
+                await c.raw._request_bytes(
+                    "PUT", f"/Devices/{fab}/SuperVision/{ha_fab}",
+                    body=json.dumps({"Show": False, "Signal": False}).encode(),
+                    allowed_status=(200, 201, 202, 204, 400, 404),
+                )
+            except TRANSPORT_ERRORS:
+                raise
+            except Exception:  # noqa: BLE001
+                pass
+            # 2. Delete every subscription slot whose Callback names our ha_fab.
+            #    The device assigns slot numbers, so walk them all.
+            await delete_subscriptions(c.raw, fab, lambda callback: ha_fab in callback)
+    except TRANSPORT_ERRORS as err:
+        _LOGGER.warning(
+            "[%s @ %s] appliance not reachable; its subscription for this "
+            "Home Assistant was left in place: %s",
+            fab, ip, err,
+        )
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning(
+            "[%s @ %s] subscription cleanup failed on entry removal: %s",
+            fab, ip, err,
+        )
