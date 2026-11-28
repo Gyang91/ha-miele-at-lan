@@ -88,7 +88,7 @@ Copy `custom_components/miele_lan/` to `<config>/custom_components/miele_lan/` a
 **Settings → Devices & services → Add Integration → Miele@LAN.** Three setup paths:
 
 - **Cloud pairing (recommended).** Log in once with your Miele account; HA fetches the household `GroupKey`, mDNS-discovers every appliance and provisions a SuperVision push listener. The Miele app keeps working. Pick the country your Miele *account* is registered with (the sales company, not necessarily where you live); HA finds the regional backend itself.
-- **Paste pre-obtained tokens.** An `access_token` + `refresh_token` from a Miele OAuth flow against `prod.map.miele-iot.com`.
+- **Paste a pre-obtained token.** An `access_token` from a Miele OAuth flow against `prod.map.miele-iot.com`, used once to fetch the `GroupKey`.
 - **Paste household credentials.** `GroupID` + `GroupKey` (e.g. from `MieleRESTServer`). No cloud round-trip; works for every country.
 
 Factory-fresh appliances: run `python tools/miele_lan_provision.py` first. It writes a new `GroupID`/`GroupKey` and binds the appliance to your LAN. The keys are saved to `keys.yaml` in the repository root, which git ignores; pass `--out` (or `--keys` for `verify`) to use another file.
