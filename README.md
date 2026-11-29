@@ -97,17 +97,18 @@ Factory-fresh appliances: run `python tools/miele_lan_provision.py` first. It wr
 
 ### Supported countries (cloud pairing)
 
-Every sales company Miele's MAP gateway serves (50 at the time of writing):
+Every sales company Miele's MAP gateway serves, plus the 17 countries a Miele importer serves (66 in all at the time of writing):
 
 ```
-ae at au be bg br ca ch cl cn cy cz de dk ee es fi fr gb gr hk hr hu ie il in it jp
-kr lt lu lv mx my nl no nz pl pt ro rs se sg si sk th tr ua us za
+ae ar at au be bg br ca ch cl cn co cy cz de dk ee eg es fi fr gb ge gr gt hk hr hu
+id ie il in is it jp kr kw lb lt lu lv md mt mx my ng nl no nz pa ph pl pt qa ro rs
+sa se sg si sk th tr ua us za
 ```
 
 Check against the live gateway:
 
 ```sh
-python tools/dump_map_countries.py --check    # exits non-zero if Miele changed anything
+python tools/dump_map_countries.py --check    # exits non-zero if Miele changed anything (importer countries are not checked)
 ```
 
 Country missing: use **Paste household credentials** (region-independent).
