@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.2](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.23.1...v1.23.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **diagnostics:** Remove the serial numbers an appliance's own /Ident carries ([c427f3e](https://github.com/Gyang91/ha-miele-at-lan/commit/c427f3e9c62a8dbece880b316384025c5b10af9a))
+
 ## [1.23.1](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.23.0...v1.23.1) (2026-11-29)
 
 
