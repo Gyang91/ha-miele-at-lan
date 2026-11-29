@@ -110,7 +110,7 @@ def test_an_appliance_mdns_misses_is_set_up_at_its_remembered_address(
         DRYER: "discovered",
     }
     assert result.entry.issues == {}
-    assert result.entry.background_tasks == []
+    assert result.entry.background_tasks == ["miele_lan_stale_subscription_cleanup"]
 
 
 def test_an_appliance_that_moved_is_set_up_where_it_is_now(
@@ -154,4 +154,4 @@ def test_without_any_address_the_appliance_is_still_reported_missing(
 
     assert result.tried[WASHER] is None
     assert "unenrolled_devices_entry" in result.entry.issues
-    assert result.entry.background_tasks == ["miele_lan_rediscovery"]
+    assert result.entry.background_tasks == ["miele_lan_rediscovery", "miele_lan_stale_subscription_cleanup"]

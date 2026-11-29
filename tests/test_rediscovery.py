@@ -121,7 +121,7 @@ def test_setup_with_every_appliance_starts_nothing(monkeypatch) -> None:
         monkeypatch, announced={H_WASHER: "192.0.2.20", H_DRYER: "192.0.2.21"}
     )
 
-    assert result.entry.background_tasks == []
+    assert result.entry.background_tasks == ["miele_lan_stale_subscription_cleanup"]
     assert result.entry.issues == {}
     assert set(result.entry.runtime_data.coordinators) == {H_WASHER, H_DRYER}
 
@@ -129,6 +129,6 @@ def test_setup_with_every_appliance_starts_nothing(monkeypatch) -> None:
 def test_setup_with_a_missing_appliance_starts_the_watcher(monkeypatch) -> None:
     result = run_setup(monkeypatch, announced={H_DRYER: "192.0.2.21"})
 
-    assert result.entry.background_tasks == ["miele_lan_rediscovery"]
+    assert result.entry.background_tasks == ["miele_lan_rediscovery", "miele_lan_stale_subscription_cleanup"]
     assert "unenrolled_devices_entry" in result.entry.issues
     assert set(result.entry.runtime_data.coordinators) == {H_DRYER}
