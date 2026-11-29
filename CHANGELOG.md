@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.1](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.23.0...v1.23.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* Set up an appliance that was asleep at startup once it is back ([94c9291](https://github.com/Gyang91/ha-miele-at-lan/commit/94c9291227df6e3c59343b43863883dcfcad7baf))
+
 ## [1.23.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.22.0...v1.23.0) (2026-11-28)
 
 
