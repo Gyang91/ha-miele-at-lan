@@ -277,6 +277,28 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
             return
         coord.apply_push(event)
 
+    rejected_issue_id = f"push_rejected_{entry.entry_id}"
+
+    def _on_push_rejected(fab: str, reason: str) -> None:
+        """A push from `fab` did not verify: poll it now, and tell the user."""
+        coordinator = runtime.coordinators.get(fab)
+        if coordinator is not None:
+            coordinator.push_rejected()
+        appliance = (
+            coordinator.device_type.name.replace("_", " ").capitalize()
+            if coordinator is not None and coordinator.device_type is not None
+            else "Miele appliance"
+        )
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            rejected_issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="push_rejected",
+            translation_placeholders={"appliance": appliance},
+        )
+
     listener = MielePushListener(
         our_fab=ha_fab,
         group_id=group_id,
@@ -285,6 +307,7 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
         port=ha_port,
         on_push=_on_push,
         zeroconf=shared_zc,
+        on_reject=_on_push_rejected,
     )
     runtime.listener = listener
     try:
@@ -390,6 +413,12 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
             "Configure static IPs in the integration's options if your "
             "network blocks mDNS/multicast."
         )
+
+    # Trust in pushes is earned anew every run (push_trust.py), so a repair
+    # about rejected pushes belongs to the run that raised it. None can have
+    # been raised yet: pushes are only rejected after TRUST_AFTER verified
+    # ones, and they only start once the appliances are enrolled above.
+    ir.async_delete_issue(hass, DOMAIN, rejected_issue_id)
 
     issue_id = f"unenrolled_devices_{entry.entry_id}"
     failed = enrollment_result.failed

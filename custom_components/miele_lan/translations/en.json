@@ -2359,6 +2359,10 @@
     "unenrolled_devices": {
       "title": "{count} Miele appliance(s) could not be enrolled",
       "description": "Miele@LAN could not finish setting up the following appliance(s). They are known to your Miele cloud household but currently have no coordinator and no device card in Home Assistant:\n\n{devices}\n\nThis is usually transient (appliance offline, mDNS didn't answer, wrong household key). Working appliances are unaffected. Miele@LAN also tries the address where it last reached each appliance, looks for the missing ones every few minutes and sets them up by itself once they are reachable again; this issue then clears. To speed it up, switch the appliance on and reload the integration. If it never comes back while it is on, give it a fixed IP address in your router and enter it in the integration's options."
+    },
+    "push_rejected": {
+      "title": "Miele@LAN ignored a message from your {appliance}",
+      "description": "A status message from your {appliance} arrived with a signature that does not match your Miele household key, so Miele@LAN did not act on it. It could have been altered or sent by another device on your network.\n\nNothing stops working: Miele@LAN asks the appliance for its status directly instead (every few seconds while a programme runs), and the Miele app is not affected.\n\nWhat to do:\n- Once: nothing. You can reload the integration (Settings → Devices & services → Miele@LAN → ⋮ → Reload) to dismiss this.\n- If it keeps coming back: download the diagnostics (same menu → Download diagnostics) and report it. If the appliance's firmware now signs differently, its messages are no longer checked after the reload, so this does not repeat."
     }
   }
 }

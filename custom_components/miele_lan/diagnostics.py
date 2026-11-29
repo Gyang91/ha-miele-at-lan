@@ -83,7 +83,12 @@ async def async_get_config_entry_diagnostics(
         checks = {
             **{k: v for k, v in listener.signature_checks.items() if k != "by_appliance"},
             "by_appliance": [
-                {"appliance": names.get(fab, "NOT_SET_UP"), **counts}
+                {
+                    "appliance": names.get(fab, "NOT_SET_UP"),
+                    **counts,
+                    # Stage 2 (push_trust.py): checked yet, exempt, rejected.
+                    **listener.trust.state(fab),
+                }
                 for fab, counts in listener.signature_checks.get("by_appliance", {}).items()
             ],
         }

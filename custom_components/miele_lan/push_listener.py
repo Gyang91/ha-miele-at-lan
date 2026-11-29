@@ -33,6 +33,7 @@ from typing import Any
 from aiohttp import web
 
 from .const import MIELE_SERVICE_TYPES
+from .push_trust import PushTrust
 
 try:
     from zeroconf import IPVersion, ServiceInfo
@@ -230,8 +231,11 @@ class MielePushListener:
         device_name: str = DEFAULT_DEVICE_NAME,
         country_domain: str = DEFAULT_COUNTRY_DOMAIN,
         zeroconf: AsyncZeroconf | None = None,
+        on_reject: Callable[[str, str], None] | None = None,
     ) -> None:
         self._our_fab = our_fab
+        # Stage 2: which pushes are acted on (push_trust.py).
+        self.trust = PushTrust(on_reject)
         self._group_id = group_id.upper()
         self._group_key = group_key
         self._host_ip = host_ip
@@ -405,8 +409,12 @@ class MielePushListener:
 
     def _record_signature(
         self, request: web.Request, headers: dict[str, str], body: bytes, sig: str
-    ) -> None:
-        """Count which canonical form this push's signature matches. Never raises."""
+    ) -> bool | None:
+        """Count which form this push's signature matches; return whether it verified.
+
+        None when the check itself failed: the push is then acted on as before,
+        so an error in checking can never cost a real push. Never raises.
+        """
         stats = self.signature_checks
         try:
             variant = push_signature_variant(
@@ -417,9 +425,9 @@ class MielePushListener:
                 group_key=self._group_key,
                 sig_hex=sig,
             )
-        except Exception as err:  # noqa: BLE001 - stage 1 must never break a push
+        except Exception as err:  # noqa: BLE001 - checking must never break a push
             _LOGGER.debug("push signature check failed: %s", err)
-            return
+            return None
         stats["checked"] += 1
         peer = stats["by_appliance"].setdefault(
             request.match_info.get("peerfab", ""), {"matched": 0, "unmatched": 0}
@@ -439,11 +447,12 @@ class MielePushListener:
                 "body_length": len(body),
             }
             _LOGGER.debug("push signature matched no known form on %s", request.path)
-            return
+            return False
         first = variant not in stats["matched"]
         stats["matched"][variant] = stats["matched"].get(variant, 0) + 1
         if first:
             _LOGGER.info("push signature verified (form: %s)", variant)
+        return True
 
     async def _emit(self, ev: PushEvent) -> None:
         try:
@@ -477,7 +486,13 @@ async def _handle_supervision_push(request: web.Request) -> web.Response:
     if gid.lower() == listener._group_id.lower() and sig and body:
         plain = _decrypt_push(listener._group_key, sig, body)
     if plain is not None:
-        listener._record_signature(request, headers, body, sig)
+        verified = listener._record_signature(request, headers, body, sig)
+        if verified is not None and listener.trust.check(
+            peer_fab, verified=verified, signature=sig
+        ):
+            # Not acted on. The appliance still gets its usual answer, so it
+            # neither retries nor drops this Home Assistant's subscription.
+            return web.Response(status=204)
     if plain is None:
         _LOGGER.warning(
             "push from %s on %s — decryption failed (group_id match=%s, sig_len=%d)",
