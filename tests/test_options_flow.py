@@ -39,11 +39,22 @@ def _entry() -> _FakeConfigEntry:
     )
 
 
-def _flow(monkeypatch, entry: _FakeConfigEntry) -> MieleLanOptionsFlow:
+def _flow(
+    monkeypatch, entry: _FakeConfigEntry, devices: dict | None = None
+) -> MieleLanOptionsFlow:
+    """`devices`: what the device registry holds, by fab number."""
+    from types import SimpleNamespace
+
+    import custom_components.miele_lan.config_flow as config_flow
+
     flow = MieleLanOptionsFlow()
     monkeypatch.setattr(
         MieleLanOptionsFlow, "config_entry", property(lambda self: entry)
     )
+    registry = SimpleNamespace(
+        async_get_device=lambda identifiers: (devices or {}).get(next(iter(identifiers))[1])
+    )
+    monkeypatch.setattr(config_flow.dr, "async_get", lambda hass: registry)
     return flow
 
 
@@ -102,3 +113,41 @@ def test_freeform_empty_address_clears_it_but_keeps_static_ips(
 
     assert result["data"] == {CONF_STATIC_IPS: {FAB: STATIC_IP}}
     assert CONF_ADVERTISE_ADDRESS not in result["data"]
+
+
+def test_known_devices_name_each_field_by_the_appliance_the_user_sees(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    washer = SimpleNamespace(
+        name="Waschmaschine", name_by_user=None, model="WWI860", model_id="WWI860"
+    )
+    flow = _flow(monkeypatch, _entry(), devices={FAB: washer})
+    shown = {}
+    monkeypatch.setattr(
+        MieleLanOptionsFlow,
+        "async_show_form",
+        lambda self, **kwargs: shown.update(kwargs) or kwargs,
+    )
+
+    asyncio.run(flow.async_step_known_devices())
+
+    assert f"`{FAB}`: Waschmaschine (WWI860)" in shown["description_placeholders"]["devices"]
+
+
+def test_known_devices_prefer_the_users_own_name(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    washer = SimpleNamespace(
+        name="Washing Machine", name_by_user="Keller", model="WWI860", model_id=None
+    )
+    flow = _flow(monkeypatch, _entry(), devices={FAB: washer})
+    shown = {}
+    monkeypatch.setattr(
+        MieleLanOptionsFlow,
+        "async_show_form",
+        lambda self, **kwargs: shown.update(kwargs) or kwargs,
+    )
+
+    asyncio.run(flow.async_step_known_devices())
+
+    assert "Keller (WWI860)" in shown["description_placeholders"]["devices"]

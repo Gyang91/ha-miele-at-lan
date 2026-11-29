@@ -54,10 +54,12 @@ async def async_get_config_entry_diagnostics(
     """Return the diagnostics for one household."""
     runtime = getattr(entry, "runtime_data", None)
     appliances = []
-    for coordinator in (runtime.coordinators.values() if runtime else []):
+    for fab, coordinator in (runtime.coordinators.items() if runtime else []):
         data = coordinator.data
         appliances.append(
             {
+                # Where setup took its address from (addresses.py).
+                "address_source": getattr(runtime, "address_sources", {}).get(fab),
                 "device_type": coordinator.device_type.name
                 if coordinator.device_type is not None
                 else None,

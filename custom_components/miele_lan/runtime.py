@@ -27,6 +27,9 @@ class MieleLanRuntimeData:
     clients: list[MieleLanClient] = field(default_factory=list)
     listener: MielePushListener | None = None
     setup_complete: bool = False
+    # Per fab: where setup took the appliance's address from ("discovered",
+    # "configured" or "remembered"; see addresses.py). For the diagnostics.
+    address_sources: dict[str, str] = field(default_factory=dict)
 
     async def async_close(self) -> None:
         """Stop the push listener and close every client. Never raises.
