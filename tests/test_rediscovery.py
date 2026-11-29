@@ -8,7 +8,6 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from custom_components.miele_lan import rediscovery  # noqa: E402
 from custom_components.miele_lan.rediscovery import (  # noqa: E402
     DATA_RETRY_RELOADS,
     RETRY_FIRST,
