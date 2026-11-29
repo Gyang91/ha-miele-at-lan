@@ -177,3 +177,32 @@ def test_removal_stops_walking_when_an_appliance_drops_off(monkeypatch) -> None:
         ("DELETE", "/Subscriptions/1/"),
         ("GET", "/Subscriptions/2/"),
     ]
+
+
+def test_setup_cleanup_never_touches_the_miele_app_or_other_appliances(monkeypatch) -> None:
+    """Runs on every start: it may only remove another Home Assistant's slots.
+
+    The Miele app's own subscription ("Cloud") and an appliance's
+    subscriptions to its peers must survive, or the app and Miele's
+    appliance-to-appliance features stop getting updates.
+    """
+    from custom_components.miele_lan import enrollment
+
+    cloud = b'{"Callback":"Cloud","Resource":"/State"}'
+    peer = b'{"Callback":"http://Miele-0011.local.:80/Devices/000123456700/State"}'
+    ours = f'{{"Callback":"http://ha.local.:18082/Devices/{HA_FAB}/SuperVision/{FAB}/State"}}'.encode()
+    old_ha = b'{"Callback":"http://ha.local.:18082/Devices/000999000777/SuperVision/x/State"}'
+    raw = _Raw({1: cloud, 2: peer, 3: ours, 4: old_ha})
+    monkeypatch.setattr(
+        enrollment.MieleLanClient, "from_hex", classmethod(lambda cls, *a, **k: _Client(raw))
+    )
+
+    deleted = asyncio.run(
+        enrollment.cleanup_stale_subscriptions(
+            host_ip="192.0.2.1", fab=FAB, group_id_hex="00" * 8,
+            group_key_hex="00" * 64, our_ha_fab=HA_FAB,
+        )
+    )
+
+    assert deleted == 1
+    assert _deletes(raw) == ["/Subscriptions/4/"]
