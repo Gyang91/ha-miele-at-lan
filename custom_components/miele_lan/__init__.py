@@ -49,6 +49,7 @@ from .enrollment import (
     mdns_discover_household,
     mdns_household_ids,
 )
+from . import rediscovery
 from .enrollment_report import issue_translation_placeholders, summary_line
 from .push_listener import (
     MielePushListener,
@@ -398,6 +399,32 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
     else:
         _LOGGER.info(line)
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+    # An appliance that was off or asleep during setup is set up once it is
+    # reachable again (rediscovery.py), instead of waiting for a manual reload.
+    missing = {device.fab for device in failed}
+    first_delay = rediscovery.setup_finished(hass, entry.entry_id, missing)
+    if first_delay is not None:
+
+        async def _discover() -> set[str]:
+            results = await mdns_discover_household(
+                group_id_hex=group_id,
+                group_key_hex=group_key,
+                timeout=4.0,
+                zeroconf=shared_zc,
+                exclude_ha_fab=ha_fab,
+                exclude_ip=ha_lan_ip,
+                exclude_ip_is_configured=advertise_is_configured,
+            )
+            return {r["fabNr"] for r in results if r.get("fabNr")}
+
+        entry.async_create_background_task(
+            hass,
+            rediscovery.async_watch_for_missing(
+                hass, entry.entry_id, missing, _discover, first_delay
+            ),
+            name=f"{DOMAIN}_rediscovery",
+        )
 
     # Released by Home Assistant itself when the entry unloads.
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))

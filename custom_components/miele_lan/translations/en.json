@@ -2358,7 +2358,7 @@
   "issues": {
     "unenrolled_devices": {
       "title": "{count} Miele appliance(s) could not be enrolled",
-      "description": "Miele@LAN could not finish setting up the following appliance(s). They are known to your Miele cloud household but currently have no coordinator and no device card in Home Assistant:\n\n{devices}\n\nThis is usually transient (appliance offline, mDNS didn't answer, wrong household key). Working appliances are unaffected. Reload the integration once the appliance is reachable again — this issue clears automatically once every appliance enrolls."
+      "description": "Miele@LAN could not finish setting up the following appliance(s). They are known to your Miele cloud household but currently have no coordinator and no device card in Home Assistant:\n\n{devices}\n\nThis is usually transient (appliance offline, mDNS didn't answer, wrong household key). Working appliances are unaffected. Miele@LAN looks for the missing appliances every few minutes and sets them up by itself once they are reachable again; this issue then clears. To speed it up, switch the appliance on and reload the integration. If it never comes back while it is on, give it a fixed IP address in your router and enter it in the integration's options."
     }
   }
 }
