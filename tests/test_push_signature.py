@@ -171,7 +171,15 @@ def test_diagnostics_show_the_protocol_and_hide_every_secret() -> None:
     checks = result["push_signature_checks"]
     assert checks["checked"] == 2
     assert checks["by_appliance"] == [
-        {"appliance": "WASHING_MACHINE", "matched": 1, "unmatched": 1}
+        {
+            "appliance": "WASHING_MACHINE",
+            "matched": 1,
+            "unmatched": 1,
+            # Recorded directly, not through the handler: no trust decision yet.
+            "enforced": False,
+            "exempt": False,
+            "rejected": {},
+        }
     ]
     assert "<fab>" in checks["last_unmatched"]["path"]
     text = json.dumps(result)

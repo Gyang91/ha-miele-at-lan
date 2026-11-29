@@ -2359,6 +2359,10 @@
     "unenrolled_devices": {
       "title": "{count} Miele-Gerät(e) konnten nicht eingebunden werden",
       "description": "Miele@LAN konnte die Einrichtung für folgende Geräte nicht abschließen. Sie sind deinem Miele-Cloud-Haushalt bekannt, haben aber aktuell weder Koordinator noch Gerätekarte in Home Assistant:\n\n{devices}\n\nDas ist meist vorübergehend (Gerät aus, mDNS hat nicht geantwortet, falscher Haushaltsschlüssel). Funktionierende Geräte sind davon nicht betroffen. Miele@LAN versucht auch die Adresse, unter der es jedes Gerät zuletzt erreicht hat, sucht die fehlenden alle paar Minuten und richtet sie selbst ein, sobald sie wieder erreichbar sind; dieser Hinweis verschwindet dann. Schneller geht es, wenn du das Gerät einschaltest und die Integration neu lädst. Kommt es auch eingeschaltet nicht zurück, gib ihm im Router eine feste IP-Adresse und trage sie in den Optionen der Integration ein."
+    },
+    "push_rejected": {
+      "title": "Miele@LAN hat eine Nachricht deines Geräts „{appliance}“ ignoriert",
+      "description": "Eine Statusmeldung deines Geräts „{appliance}“ kam mit einer Signatur an, die nicht zu deinem Miele-Haushaltsschlüssel passt. Miele@LAN hat sie deshalb nicht übernommen. Sie könnte verändert oder von einem anderen Gerät in deinem Netzwerk geschickt worden sein.\n\nEs fällt nichts aus: Miele@LAN fragt den Status stattdessen direkt beim Gerät ab (während eines Programms alle paar Sekunden), und die Miele-App ist nicht betroffen.\n\nWas tun:\n- Einmalig: nichts. Mit Neu laden der Integration (Einstellungen → Geräte & Dienste → Miele@LAN → ⋮ → Neu laden) verschwindet dieser Hinweis.\n- Wenn es immer wieder kommt: Diagnose herunterladen (gleiches Menü → Diagnose herunterladen) und melden. Signiert das Gerät nach einem Firmware-Update anders, werden seine Nachrichten nach dem Neu laden nicht mehr geprüft, und das wiederholt sich nicht."
     }
   }
 }
