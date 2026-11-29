@@ -21,9 +21,11 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.components import zeroconf
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .addresses import configured_addresses
 from .cloud import (
     CONSUMER_CLIENT_IDS,
     PKCEChallenge,
@@ -442,10 +444,20 @@ class MieleLanOptionsFlow(config_entries.OptionsFlow):
     doesn't reach HA. See issue #14."""
 
     def _current_static_ips(self) -> dict[str, str]:
-        return {
-            **(self.config_entry.data.get(CONF_STATIC_IPS) or {}),
-            **(self.config_entry.options.get(CONF_STATIC_IPS) or {}),
-        }
+        return configured_addresses(self.config_entry)
+
+    def _appliance_label(self, fab: str, cloud_name: str) -> str:
+        """The name the user sees for an appliance, e.g. "Washing Machine (WWI860)".
+
+        The device registry holds the name shown in Home Assistant (the
+        user's own, if they renamed it); the cloud list's name is often empty.
+        """
+        device = dr.async_get(self.hass).async_get_device(identifiers={(DOMAIN, fab)})
+        if device is None:
+            return cloud_name
+        name = device.name_by_user or device.name or cloud_name
+        model = device.model_id or device.model
+        return f"{name} ({model})" if name and model else name or ""
 
     def _current_advertise_address(self) -> str:
         return self.config_entry.options.get(CONF_ADVERTISE_ADDRESS) or ""
@@ -471,7 +483,7 @@ class MieleLanOptionsFlow(config_entries.OptionsFlow):
         current = self._current_static_ips()
         current_addr = self._current_advertise_address()
         names = {
-            d["fabNr"]: d.get("deviceName") or ""
+            d["fabNr"]: self._appliance_label(d["fabNr"], d.get("deviceName") or "")
             for d in devices
             if d.get("fabNr")
         }
@@ -509,8 +521,8 @@ class MieleLanOptionsFlow(config_entries.OptionsFlow):
             ),
             errors=errors,
             description_placeholders={
-                "devices": ", ".join(
-                    f"`{fab}`" + (f" ({names[fab]})" if names[fab] else "")
+                "devices": "\n".join(
+                    f"- `{fab}`" + (f": {names[fab]}" if names[fab] else "")
                     for fab in fabs
                 )
             },

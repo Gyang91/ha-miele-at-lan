@@ -68,7 +68,7 @@
     "step": {
       "known_devices": {
         "title": "Miele@LAN — Statische IPs",
-        "description": "Nur nötig, wenn dein Netzwerk mDNS/Multicast zwischen Home Assistant und den Geräten blockiert (VLANs, IGMP-Snooping, ein Access Point, der mDNS filtert). Für ein Gerät eine IPv4-Adresse eintragen, um sie festzulegen, oder ein Feld leer lassen, um zur automatischen Erkennung zurückzukehren. Bekannte Geräte in diesem Haushalt: {devices}",
+        "description": "Optional: Miele@LAN findet deine Geräte selbst und merkt sich, wo es jedes zuletzt erreicht hat. Das hier ist also selten nötig. Trage nur für ein Gerät eine IPv4-Adresse ein, das trotzdem nicht gefunden wird, etwa wenn dein Netzwerk mDNS zwischen Home Assistant und den Geräten blockiert (VLANs, IGMP-Snooping, ein Access Point, der mDNS filtert). Leer lassen = automatisch. Die Felder heißen nach der Seriennummer:\n{devices}",
         "data": {
           "advertise_address": "Advertise-Adresse (leer lassen für automatische Erkennung)"
         },
@@ -2358,7 +2358,7 @@
   "issues": {
     "unenrolled_devices": {
       "title": "{count} Miele-Gerät(e) konnten nicht eingebunden werden",
-      "description": "Miele@LAN konnte die Einrichtung für folgende Geräte nicht abschließen. Sie sind deinem Miele-Cloud-Haushalt bekannt, haben aber aktuell weder Koordinator noch Gerätekarte in Home Assistant:\n\n{devices}\n\nDas ist meist vorübergehend (Gerät aus, mDNS hat nicht geantwortet, falscher Haushaltsschlüssel). Funktionierende Geräte sind davon nicht betroffen. Miele@LAN sucht die fehlenden Geräte alle paar Minuten und richtet sie selbst ein, sobald sie wieder erreichbar sind; dieser Hinweis verschwindet dann. Schneller geht es, wenn du das Gerät einschaltest und die Integration neu lädst. Kommt es auch eingeschaltet nicht zurück, gib ihm im Router eine feste IP-Adresse und trage sie in den Optionen der Integration ein."
+      "description": "Miele@LAN konnte die Einrichtung für folgende Geräte nicht abschließen. Sie sind deinem Miele-Cloud-Haushalt bekannt, haben aber aktuell weder Koordinator noch Gerätekarte in Home Assistant:\n\n{devices}\n\nDas ist meist vorübergehend (Gerät aus, mDNS hat nicht geantwortet, falscher Haushaltsschlüssel). Funktionierende Geräte sind davon nicht betroffen. Miele@LAN versucht auch die Adresse, unter der es jedes Gerät zuletzt erreicht hat, sucht die fehlenden alle paar Minuten und richtet sie selbst ein, sobald sie wieder erreichbar sind; dieser Hinweis verschwindet dann. Schneller geht es, wenn du das Gerät einschaltest und die Integration neu lädst. Kommt es auch eingeschaltet nicht zurück, gib ihm im Router eine feste IP-Adresse und trage sie in den Optionen der Integration ein."
     }
   }
 }

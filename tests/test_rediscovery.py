@@ -110,146 +110,25 @@ def test_an_appliance_that_keeps_failing_waits_longer_each_time() -> None:
 
 
 # ------------------------------------------------ real _setup_cloud, end to end
-import custom_components.miele_lan as miele_lan  # noqa: E402
-from types import MappingProxyType  # noqa: E402
-
-from custom_components.miele_lan.enrollment import (  # noqa: E402
-    EnrolledDevice,
-    EnrollmentResult,
-)
-from custom_components.miele_lan.enrollment_report import FailedDevice  # noqa: E402
-
-
-class _Listener:
-    def __init__(self, **kwargs) -> None:
-        self.hostname = "Miele-fakehost.local."
-
-    async def start(self) -> None:
-        return None
-
-    async def stop(self) -> None:
-        return None
-
-
-class _Client:
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return None
-
-
-class _Coordinator:
-    def __init__(self, hass, entry, client, *, fab, enrollment) -> None:
-        self.fab = fab
-
-    async def async_config_entry_first_refresh(self) -> None:
-        return None
-
-    async def async_ensure_ident_ready(self) -> None:
-        return None
-
-
-class _Entry:
-    entry_id = ENTRY
-
-    def __init__(self) -> None:
-        self.data = {
-            "group_id": "AA" * 8,
-            "group_key": "BB" * 64,
-            "ha_fab": "000000000099",
-            "devices": [
-                {"fabNr": WASHER, "deviceType": 1, "deviceName": ""},
-                {"fabNr": DRYER, "deviceType": 2, "deviceName": ""},
-            ],
-        }
-        self.options = MappingProxyType({})
-        self.background_tasks: list = []
-
-    def add_update_listener(self, cb):
-        return lambda: None
-
-    def async_on_unload(self, cb) -> None:
-        return None
-
-    def async_create_background_task(self, hass, coro, name) -> None:
-        self.background_tasks.append(name)
-        coro.close()  # not run here; the watcher has its own tests above
-
-
-class _SetupHass(_Hass):
-    def __init__(self) -> None:
-        super().__init__()
-
-        async def forward(entry, platforms):
-            return None
-
-        self.config_entries.async_forward_entry_setups = forward
-
-
-def _setup(monkeypatch, *, washer_found: bool) -> tuple[_SetupHass, _Entry]:
-    monkeypatch.setattr(miele_lan, "detect_lan_ip", lambda target: "192.0.2.5")
-    monkeypatch.setattr(miele_lan, "MielePushListener", _Listener)
-
-    async def shared_zc(hass):
-        return object()
-
-    monkeypatch.setattr(miele_lan.ha_zeroconf, "async_get_async_instance", shared_zc)
-
-    async def browse(**kwargs):
-        return []
-
-    monkeypatch.setattr(miele_lan, "mdns_discover_household", browse)
-
-    def device(fab: str) -> EnrolledDevice:
-        return EnrolledDevice(fab, "192.0.2.20", fab, True, ["/State"], 0.0)
-
-    async def enroll(*args, **kwargs):
-        if washer_found:
-            return EnrollmentResult(enrolled=[device(DRYER), device(WASHER)], failed=[])
-        return EnrollmentResult(
-            enrolled=[device(DRYER)], failed=[FailedDevice(WASHER, "no_ip")]
-        )
-
-    monkeypatch.setattr(miele_lan, "enroll_all", enroll)
-
-    async def cleanup(**kwargs):
-        return 0
-
-    monkeypatch.setattr(miele_lan, "cleanup_stale_subscriptions", cleanup)
-    monkeypatch.setattr(miele_lan, "async_get_clientsession", lambda hass: None)
-    monkeypatch.setattr(
-        miele_lan.MieleLanClient, "from_hex", classmethod(lambda cls, **kw: _Client())
-    )
-    monkeypatch.setattr(miele_lan, "MieleLanCoordinator", _Coordinator)
-    issues: dict = {}
-    monkeypatch.setattr(
-        miele_lan.ir, "async_create_issue",
-        lambda hass, domain, issue_id, **kw: issues.__setitem__(issue_id, kw),
-    )
-    monkeypatch.setattr(
-        miele_lan.ir, "async_delete_issue",
-        lambda hass, domain, issue_id: issues.pop(issue_id, None),
-    )
-
-    hass, entry = _SetupHass(), _Entry()
-    assert asyncio.run(miele_lan._setup_cloud(hass, entry)) is True
-    entry.issues = issues
-    return hass, entry
+from .setup_harness import DRYER as H_DRYER  # noqa: E402
+from .setup_harness import WASHER as H_WASHER  # noqa: E402
+from .setup_harness import run_setup  # noqa: E402
 
 
 def test_setup_with_every_appliance_starts_nothing(monkeypatch) -> None:
     """The common case must behave exactly as before: no watcher, no repair."""
-    hass, entry = _setup(monkeypatch, washer_found=True)
+    result = run_setup(
+        monkeypatch, announced={H_WASHER: "192.0.2.20", H_DRYER: "192.0.2.21"}
+    )
 
-    assert entry.background_tasks == []
-    assert entry.issues == {}
-    assert set(entry.runtime_data.coordinators) == {WASHER, DRYER}
+    assert result.entry.background_tasks == []
+    assert result.entry.issues == {}
+    assert set(result.entry.runtime_data.coordinators) == {H_WASHER, H_DRYER}
 
 
 def test_setup_with_a_missing_appliance_starts_the_watcher(monkeypatch) -> None:
-    hass, entry = _setup(monkeypatch, washer_found=False)
+    result = run_setup(monkeypatch, announced={H_DRYER: "192.0.2.21"})
 
-    assert entry.background_tasks == ["miele_lan_rediscovery"]
-    assert f"unenrolled_devices_{ENTRY}" in entry.issues
-    assert set(entry.runtime_data.coordinators) == {DRYER}
+    assert result.entry.background_tasks == ["miele_lan_rediscovery"]
+    assert "unenrolled_devices_entry" in result.entry.issues
+    assert set(result.entry.runtime_data.coordinators) == {H_DRYER}

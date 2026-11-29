@@ -1,7 +1,8 @@
 """Removing the integration cleans up on the appliances it was enrolled on.
 
-A household found over mDNS has no stored address, so setup remembers where
-each appliance was enrolled and `async_remove_entry` uses that.
+A household found over mDNS has no configured address, so setup remembers
+where each appliance was enrolled (addresses.py, kept across restarts) and
+`async_remove_entry` uses that, then forgets it.
 """
 import asyncio
 from types import MappingProxyType, SimpleNamespace
@@ -9,7 +10,7 @@ from types import MappingProxyType, SimpleNamespace
 import pytest
 
 import custom_components.miele_lan as miele_lan
-from custom_components.miele_lan.const import DATA_ENROLLED_HOSTS
+from .conftest import remembered_key
 
 HA_FAB = "000999123456"
 FAB = "000000000001"
@@ -73,25 +74,37 @@ def _entry(static_ips: dict[str, str] | None = None, flow_kind: str = "cloud"):
     )
 
 
-def _hass(enrolled: dict[str, str] | None = None):
-    data = {DATA_ENROLLED_HOSTS: {"entry": enrolled}} if enrolled is not None else {}
-    return SimpleNamespace(data=data)
+@pytest.fixture
+def remember(stored_addresses):
+    """Store where setup last reached each appliance of the "entry" entry."""
+
+    def _remember(addresses: dict[str, str]) -> None:
+        stored_addresses[remembered_key("entry")] = dict(addresses)
+
+    return _remember
 
 
-def test_mdns_household_is_cleaned_up_at_the_enrolled_address(clients) -> None:
-    hass = _hass({FAB: "192.0.2.10"})
-    asyncio.run(miele_lan.async_remove_entry(hass, _entry()))
+def _hass():
+    return SimpleNamespace(data={})
+
+
+def test_mdns_household_is_cleaned_up_at_the_enrolled_address(
+    clients, remember, stored_addresses
+) -> None:
+    remember({FAB: "192.0.2.10"})
+    asyncio.run(miele_lan.async_remove_entry(_hass(), _entry()))
 
     assert [(ip, fab) for ip, fab, _ in clients] == [("192.0.2.10", FAB)]
     calls = clients[0][2].calls
     assert ("PUT", f"/Devices/{FAB}/SuperVision/{HA_FAB}") in calls
     assert [r for m, r in calls if m == "DELETE"] == ["/Subscriptions/2/"]
-    assert hass.data[DATA_ENROLLED_HOSTS] == {}
+    # ...and the remembered addresses are deleted with the entry.
+    assert stored_addresses == {}
 
 
-def test_enrolled_address_wins_over_a_configured_one(clients) -> None:
-    hass = _hass({FAB: "192.0.2.10"})
-    asyncio.run(miele_lan.async_remove_entry(hass, _entry({FAB: "192.0.2.99"})))
+def test_enrolled_address_wins_over_a_configured_one(clients, remember) -> None:
+    remember({FAB: "192.0.2.10"})
+    asyncio.run(miele_lan.async_remove_entry(_hass(), _entry({FAB: "192.0.2.99"})))
     assert [(ip, fab) for ip, fab, _ in clients] == [("192.0.2.10", FAB)]
 
 
@@ -105,7 +118,8 @@ def test_nothing_is_contacted_without_any_known_address(clients) -> None:
     assert clients == []
 
 
-def test_manual_entry_contacts_nothing(clients) -> None:
-    hass = _hass({FAB: "192.0.2.10"})
-    asyncio.run(miele_lan.async_remove_entry(hass, _entry(flow_kind="manual")))
+def test_manual_entry_contacts_nothing(clients, remember, stored_addresses) -> None:
+    remember({FAB: "192.0.2.10"})
+    asyncio.run(miele_lan.async_remove_entry(_hass(), _entry(flow_kind="manual")))
     assert clients == []
+    assert stored_addresses == {}

@@ -25,6 +25,13 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .addresses import (
+    RememberedAddresses,
+    address_source,
+    addresses_for_removal,
+    addresses_for_setup,
+    configured_addresses,
+)
 from .api import MieleLanClient
 from .const import (
     CONF_ADVERTISE_ADDRESS,
@@ -34,8 +41,6 @@ from .const import (
     CONF_HA_FAB,
     CONF_HA_PORT,
     CONF_REFRESH_TOKEN,
-    CONF_STATIC_IPS,
-    DATA_ENROLLED_HOSTS,
     DEFAULT_HA_PUSH_PORT,
     DOMAIN,
 )
@@ -154,10 +159,9 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
     # Configure). mDNS results discovered below win over both on collision (a
     # stale cached IP from config-flow time shouldn't beat what the appliance
     # is announcing right now).
-    static_ips: dict[str, str] = {
-        **(entry.data.get(CONF_STATIC_IPS) or {}),
-        **(entry.options.get(CONF_STATIC_IPS) or {}),
-    }
+    static_ips = configured_addresses(entry)
+    remembered_addresses = RememberedAddresses(hass, entry.entry_id)
+    remembered = await remembered_addresses.async_load()
 
     # HA's LAN-facing IP on the interface that routes toward the appliances.
     # If we know any appliance IP, route toward it (multi-homed boxes pick the
@@ -199,7 +203,9 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
     if mdns_static:
         _LOGGER.info("mDNS resolved %d fab→IP mapping(s): %s",
                      len(mdns_static), mdns_static)
-    merged_static_ips = {**static_ips, **mdns_static}
+    merged_static_ips = addresses_for_setup(
+        discovered=mdns_static, configured=static_ips, remembered=remembered
+    )
     devices, adopted = _merge_mdns_adoptions(devices, mdns_results)
     if adopted:
         # The cloud device list is frozen at config-entry creation (issue #37)
@@ -321,14 +327,17 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
         raise
     enrolled = enrollment_result.enrolled
 
-    # Kept outside the entry's bundle on purpose: removing the entry unloads
-    # it first, and async_remove_entry still needs to know where the
-    # appliances are. mDNS households have no stored address otherwise.
-    # Merged, not replaced: an appliance that is asleep during a reload still
-    # holds the registration from the setup before.
-    hass.data.setdefault(DATA_ENROLLED_HOSTS, {}).setdefault(entry.entry_id, {}).update(
-        {ed.fab: ed.host_ip for ed in enrolled}
-    )
+    # Remembered across restarts (addresses.py): setup falls back to it when
+    # the browse misses an appliance, and removal still knows where to clean
+    # up. Merged, not replaced: an appliance asleep now keeps its address.
+    runtime.address_sources = {
+        ed.fab: address_source(ed.fab, discovered=mdns_static, configured=static_ips)
+        for ed in enrolled
+    }
+    for fab, source in runtime.address_sources.items():
+        if source == "remembered":
+            _LOGGER.info("[%s] set up at its last known address; mDNS did not answer", fab)
+    await remembered_addresses.async_remember({ed.fab: ed.host_ip for ed in enrolled})
 
     # Tidy up stale subscriptions from prior HA installs / fabs. The Miele
     # firmware never re-uses slot numbers, so leftover subs from an old
@@ -462,20 +471,26 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     failures are logged but never block removal.
     """
     ir.async_delete_issue(hass, DOMAIN, f"unenrolled_devices_{entry.entry_id}")
-    enrolled_hosts = hass.data.get(DATA_ENROLLED_HOSTS, {}).pop(entry.entry_id, {})
+    remembered_addresses = RememberedAddresses(hass, entry.entry_id)
+    try:
+        remembered = await remembered_addresses.async_load()
+        await _async_remove_registrations(hass, entry, remembered)
+    finally:
+        await remembered_addresses.async_remove()
+
+
+async def _async_remove_registrations(
+    hass: HomeAssistant, entry: ConfigEntry, remembered: dict[str, str]
+) -> None:
+    """Remove this Home Assistant's registration from every reachable appliance."""
     if entry.data.get("flow_kind") != "cloud":
         return
     group_id = entry.data.get(CONF_GROUP_ID)
     group_key = entry.data.get(CONF_GROUP_KEY)
     ha_fab = entry.data.get(CONF_HA_FAB)
-    # Where the appliances were when this run last enrolled them wins over a
-    # configured address; an entry that never loaded in this run only has
-    # the configured ones.
-    hosts = {
-        **(entry.data.get(CONF_STATIC_IPS) or {}),
-        **(entry.options.get(CONF_STATIC_IPS) or {}),
-        **enrolled_hosts,
-    }
+    hosts = addresses_for_removal(
+        configured=configured_addresses(entry), remembered=remembered
+    )
     if not (group_id and group_key and ha_fab and hosts):
         return
     await asyncio.gather(
