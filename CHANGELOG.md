@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.3](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.23.2...v1.23.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* Remember where each appliance was reached, in one place ([ea92834](https://github.com/Gyang91/ha-miele-at-lan/commit/ea9283495a1aca45cf1d46f1218715d24530740b))
+
 ## [1.23.2](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.23.1...v1.23.2) (2026-11-29)
 
 
