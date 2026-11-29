@@ -126,11 +126,6 @@ def run_setup(
 
     monkeypatch.setattr(miele_lan, "mdns_discover_household", browse)
 
-    async def no_second_browse(self, fab):
-        return None  # the resolver's own fallback browse misses too
-
-    monkeypatch.setattr(DeviceIpResolver, "_mdns_resolve", no_second_browse)
-
     async def enroll(devices, *, resolver, **kwargs):
         enrolled, failed = [], []
         for device in devices:
