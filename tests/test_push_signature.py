@@ -90,7 +90,9 @@ def _listener() -> MielePushListener:
 
 
 def _request(headers):
-    return SimpleNamespace(method="PUT", path=PATH, path_qs=PATH, headers=headers)
+    return SimpleNamespace(
+        method="PUT", path=PATH, path_qs=PATH, headers=headers, match_info={}
+    )
 
 
 def test_results_are_counted_and_nothing_secret_is_kept() -> None:
@@ -129,6 +131,9 @@ def test_diagnostics_show_the_protocol_and_hide_every_secret() -> None:
                 "xkm_fab_number": "000123",
                 "xkm_release_version": "08.37",
                 "protocol_version": 4,
+                # What a pushed /Ident merges in, in the appliance's spelling.
+                "DeviceIdentLabel": {"FabNumber": "000000000042", "TechType": "WWI860"},
+                "XKMIdentLabel": {"FabNumber": "000000000043", "TechType": "EK057"},
             },
             state={"Status": 1, "ExtendedState": "00" * 67},
             dop2={},
@@ -148,13 +153,27 @@ def test_diagnostics_show_the_protocol_and_hide_every_secret() -> None:
         ),
     )
 
+    headers, body, sig = _signed_push()
+    request = SimpleNamespace(
+        method="PUT", path=PATH, path_qs=PATH, headers=headers,
+        match_info={"peerfab": "000000000042"},
+    )
+    listener._record_signature(request, headers, body, sig)
+    listener._record_signature(request, {**headers, "Date": "x"}, body, sig)
+
     result = asyncio.run(diagnostics.async_get_config_entry_diagnostics(None, entry))
 
     (appliance,) = result["appliances"]
     assert appliance["protocol_version"] == 4
     assert appliance["ident"]["xkm_tech_type"] == "EK057"
     assert appliance["extended_state_length"] == 67
-    assert result["push_signature_checks"]["checked"] == 0
+    assert appliance["ident"]["DeviceIdentLabel"]["TechType"] == "WWI860"
+    checks = result["push_signature_checks"]
+    assert checks["checked"] == 2
+    assert checks["by_appliance"] == [
+        {"appliance": "WASHING_MACHINE", "matched": 1, "unmatched": 1}
+    ]
+    assert "<fab>" in checks["last_unmatched"]["path"]
     text = json.dumps(result)
-    for secret in (GROUP_KEY, GROUP_ID, "000000000042", "000123", "000999000001"):
+    for secret in (GROUP_KEY, GROUP_ID, "000000000042", "000000000043", "000123", "000999000001"):
         assert secret not in text

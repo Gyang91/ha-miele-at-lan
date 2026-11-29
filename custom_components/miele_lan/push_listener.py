@@ -253,6 +253,8 @@ class MielePushListener:
             "matched": {},
             "unmatched": 0,
             "last_unmatched": None,
+            # Per appliance (fab number); the diagnostics show its type.
+            "by_appliance": {},
         }
 
     @property
@@ -419,12 +421,17 @@ class MielePushListener:
             _LOGGER.debug("push signature check failed: %s", err)
             return
         stats["checked"] += 1
+        peer = stats["by_appliance"].setdefault(
+            request.match_info.get("peerfab", ""), {"matched": 0, "unmatched": 0}
+        )
+        peer["matched" if variant else "unmatched"] += 1
         if variant is None:
             stats["unmatched"] += 1
             # What was signed, never the key or the signature itself.
             stats["last_unmatched"] = {
                 "method": request.method,
-                "path": request.path,
+                # Fab numbers are serial numbers: keep the shape, not them.
+                "path": re.sub(r"\d{12}", "<fab>", request.path),
                 "host": headers.get("Host", ""),
                 "content_type": headers.get("Content-Type", ""),
                 "accept": headers.get("Accept", ""),

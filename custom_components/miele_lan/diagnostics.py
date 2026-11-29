@@ -32,6 +32,9 @@ TO_REDACT = {
     CONF_DEVICES,
     "fab_number",
     "xkm_fab_number",
+    # The raw /Ident an appliance pushes is merged into `ident`, so its own
+    # spelling has to go too (DeviceIdentLabel / XKMIdentLabel).
+    "FabNumber",
 }
 
 
@@ -68,11 +71,25 @@ async def async_get_config_entry_diagnostics(
             }
         )
     listener = runtime.listener if runtime else None
+    checks = None
+    if listener is not None:
+        # Per appliance by its type, never by its serial number.
+        names = {
+            fab: (c.device_type.name if c.device_type is not None else "UNKNOWN")
+            for fab, c in (runtime.coordinators.items() if runtime else [])
+        }
+        checks = {
+            **{k: v for k, v in listener.signature_checks.items() if k != "by_appliance"},
+            "by_appliance": [
+                {"appliance": names.get(fab, "NOT_SET_UP"), **counts}
+                for fab, counts in listener.signature_checks.get("by_appliance", {}).items()
+            ],
+        }
     return {
         "entry": {
             "data": async_redact_data(dict(entry.data), TO_REDACT),
             "options": async_redact_data(dict(entry.options), TO_REDACT),
         },
         "appliances": appliances,
-        "push_signature_checks": listener.signature_checks if listener else None,
+        "push_signature_checks": checks,
     }
