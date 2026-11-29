@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.23.3...v1.24.0) (2026-11-29)
+
+
+### Features
+
+* **push:** Ignore pushes whose signature does not verify ([3bf178b](https://github.com/Gyang91/ha-miele-at-lan/commit/3bf178b4f9df6d94075988a984268c5f85a94628))
+
 ## [1.23.3](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.23.2...v1.23.3) (2026-11-29)
 
 
