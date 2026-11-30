@@ -12,7 +12,11 @@
 #   .github/upstream-ignore.txt instead.
 # - README.md and .github/workflows/ changes are left out of every pick: the
 #   fork has its own README, and GITHUB_TOKEN cannot push workflow changes.
-# - A commit that does not apply cleanly is skipped and stays pending.
+# - A commit that does not apply cleanly is skipped and stays pending, and so
+#   is every pending commit after it: a later commit can depend on the one
+#   skipped without touching the same files, and the tests need not notice
+#   (upstream 93def47 imported a name that only the skipped b25464b adds).
+#   Picking stops at the first conflict; the rest waits for a manual port.
 # Writes picked.md and skipped.md (Markdown lists) in the current directory.
 set -euo pipefail
 
@@ -33,6 +37,7 @@ KEEP_FORK=(README.md .github/workflows)
 : >picked.md
 : >skipped.md
 : >ignored.txt
+blocked=""
 
 while read -r sha; do
   grep -qx "$sha" taken.txt && continue
@@ -48,10 +53,23 @@ while read -r sha; do
       ;;
   esac
 
+  if [ -n "$blocked" ]; then
+    # Files outside README.md and .github/workflows/, the ones a pick keeps.
+    code=$(git diff-tree --no-commit-id --name-only -r "$sha" -- . \
+      ':!README.md' ':!.github/workflows')
+    if [ -n "$code" ]; then
+      echo "$line (waits for \`$blocked\`, which does not apply cleanly)" >>skipped.md
+    else
+      echo "$sha README or workflows only: the fork keeps its own" >>ignored.txt
+    fi
+    continue
+  fi
+
   if ! git cherry-pick --no-commit "$sha" >/dev/null 2>&1; then
     git reset -q --hard HEAD
     git cherry-pick --quit 2>/dev/null || true
     echo "$line (does not apply cleanly)" >>skipped.md
+    blocked=$(git rev-parse --short "$sha")
     continue
   fi
 
