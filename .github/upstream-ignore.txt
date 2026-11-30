@@ -75,3 +75,10 @@ d29a1aa1d8325c19d1ed086a6add6c88381e7beb release v1.30.4
 8b8447940482f3c794f29e975d87b244a9671920 README (taken into the fork's README where it applies)
 eccff8477dfc8cd547c879cd990cbdd0ba64bf8d duplicate of fork e829376 (broader: also drops the stored token)
 3e8ec415b4df93352638387080ef9b6398536a30 builds on f658cfb, which the fork does not take
+
+# Added by the Upstream sync workflow.
+36cc1265d7d57915e5a25c613bc4b9c24b5a1b06 release v1.34.1
+71576e3625e2dc6c19ad96540d5633a9c8501ba5 release v1.34.2
+4d2c90492d12a4a1c13ff5d3589917880b49e5d6 release v1.35.0
+5fd0d3143172b8c94ce8ed10a4f83d036439eaf7 release v1.36.0
+0f70557a1e05025f712bb790191bb7b7d456d70c release v1.36.1
