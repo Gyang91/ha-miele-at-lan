@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.26.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.25.0...v1.26.0) (2026-11-30)
+
+
+### Features
+
+* **cloud:** Add the other 16 importer countries to cloud pairing ([f59a817](https://github.com/Gyang91/ha-miele-at-lan/commit/f59a81709db117c17e18f5bdff284c02af47f571))
+
+
+### Bug Fixes
+
+* **coordinator:** Log an unreachable appliance once, not on every failed poll ([d6e6f7e](https://github.com/Gyang91/ha-miele-at-lan/commit/d6e6f7e4747c1683d7024d7bc946cfa1fee239ee))
+
+
+### Performance
+
+* **coordinator:** Leave the optional reads out of the first refresh ([2424969](https://github.com/Gyang91/ha-miele-at-lan/commit/2424969e34f38e9c92a2a6e48dc51602d8860ae7))
+* **setup:** Set up faster when appliances are slow to answer ([3524bb3](https://github.com/Gyang91/ha-miele-at-lan/commit/3524bb39cec7f05f6937c387745e4d6f36184346))
+
 ## [1.25.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.24.0...v1.25.0) (2026-11-30)
 
 
