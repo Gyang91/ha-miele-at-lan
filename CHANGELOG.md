@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.25.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.24.0...v1.25.0) (2026-11-30)
+
+
+### Features
+
+* **setup:** Advertise the address that faces the appliances mDNS found ([9f923bc](https://github.com/Gyang91/ha-miele-at-lan/commit/9f923bcc9e9c3801608bcabafb6a1ed5b10b295d))
+
+
+### Bug Fixes
+
+* **tools:** Skip importer countries in the country table check ([7c27f60](https://github.com/Gyang91/ha-miele-at-lan/commit/7c27f605af42cb01eddc7eeae68b03569a1cc74e))
+
 ## [1.24.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.23.3...v1.24.0) (2026-11-29)
 
 
