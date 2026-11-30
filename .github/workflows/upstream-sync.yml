@@ -2,8 +2,9 @@ name: Upstream sync
 
 # Weekly, before the Upstream watch: take the upstream commits
 # (tiehfood/ha-miele-at-lan main) that apply cleanly, test them, and merge
-# them through a pull request. Everything that conflicts stays in the
-# "Upstream changes to review" issue for a manual port.
+# them through a pull request. Picking stops at the first commit that
+# conflicts: it and everything after it stay in the "Upstream changes to
+# review" issue for a manual port.
 # - What is picked and left out: see .github/scripts/upstream-pick.sh.
 # - The picks go to the upstream-sync branch and one pull request labelled
 #   upstream-sync. When the tests pass, the pull request is merged (rebase, so
