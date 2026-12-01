@@ -69,7 +69,7 @@ def _dop2_reads(coord: MieleLanCoordinator) -> list[str]:
     ("device_type", "optional_leaves"),
     [
         (MieleAppliance.WASHING_MACHINE, {"2/119", "2/1585"}),
-        (MieleAppliance.DISHWASHER, {"2/1585"}),
+        (MieleAppliance.DISHWASHER, {"2/1585", "2/131"}),
     ],
 )
 async def test_first_refresh_leaves_the_optional_reads_to_the_next_poll(

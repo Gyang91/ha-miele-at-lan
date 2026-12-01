@@ -44,6 +44,7 @@ from .const import (
     DISHWASHER_FAMILY,
     HOB_FAMILY,
     LAUNDRY_FAMILY,
+    NOTIFICATION_KEYS,
     TWINDOS_FAMILY,
     OVEN_FAMILY,
     PROCESS_ACTION_PAUSE,
@@ -55,6 +56,7 @@ from .const import (
     WINE_FAMILY,
     MieleAppliance,
     is_idle_state,
+    notification_key,
     parse_minutes_field as _minutes,
 )
 from .coordinator import MieleLanCoordinator, MieleLanData, model_name
@@ -1262,6 +1264,10 @@ async def async_setup_entry(
             add_entities_when_ready(
                 entry, coord, _device_context_sensors, async_add_entities
             )
+        if dt in DISHWASHER_FAMILY:
+            add_entities_when_ready(
+                entry, coord, _notification_sensors, async_add_entities
+            )
         # Diagnostic push-mode sensor — applies to every appliance.
         entities.append(MieleLanPushStateSensor(coord))
     async_add_entities(entities)
@@ -1309,6 +1315,13 @@ def _device_context_sensors(coord: MieleLanCoordinator) -> list[SensorEntity]:
             continue
         entities.append(MieleLanDeviceContextSensor(coord, d.description))
     return entities
+
+
+def _notification_sensors(coord: MieleLanCoordinator) -> list[SensorEntity]:
+    """The notification sensor, once DOP2 2/131 has answered (#15)."""
+    if coord.data is None or coord.data.notifications is None:
+        return []
+    return [MieleLanNotificationSensor(coord)]
 
 
 # --- entity classes ----------------------------------------------------------
@@ -1550,6 +1563,36 @@ class MieleLanDeviceContextSensor(MieleLanEntity, SensorEntity):
             return self.entity_description.value_fn(self.coordinator.data.device_context)
         except Exception:  # noqa: BLE001
             return None
+
+
+class MieleLanNotificationSensor(MieleLanEntity, SensorEntity):
+    """What the dishwasher is telling the user, from DOP2 2/131 (#15).
+
+    The state is the first notification in the appliance's list; the
+    attributes carry all of them. Error ids have no text table, so they
+    are only listed.
+    """
+
+    _attr_translation_key = "notification"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["none", *NOTIFICATION_KEYS]
+
+    def __init__(self, coordinator: MieleLanCoordinator) -> None:
+        super().__init__(coordinator, "notification")
+
+    @property
+    def native_value(self) -> str:
+        info_ids = self.coordinator.data.notifications.info_ids
+        return notification_key(info_ids[0]) if info_ids else "none"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        notifications = self.coordinator.data.notifications
+        return {
+            "active": [notification_key(i) for i in notifications.info_ids],
+            "ids": list(notifications.info_ids),
+            "error_ids": list(notifications.error_ids),
+        }
 
 
 class MieleLanPushStateSensor(MieleLanEntity, SensorEntity):
