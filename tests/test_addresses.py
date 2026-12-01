@@ -149,9 +149,10 @@ def test_a_pinned_address_is_used_over_a_remembered_one(
 def test_without_any_address_the_appliance_is_still_reported_missing(
     monkeypatch, stored_addresses
 ) -> None:
-    """Unchanged: the repair and the 5-minute watcher still cover this case."""
+    """Unchanged: the repair and the recovery watcher still cover this case."""
     result = run_setup(monkeypatch, announced={DRYER: DRYER_IP})
 
     assert result.tried[WASHER] is None
     assert "unenrolled_devices_entry" in result.entry.issues
-    assert result.entry.background_tasks == ["miele_lan_rediscovery", "miele_lan_stale_subscription_cleanup"]
+    assert result.watched == {WASHER: None}
+

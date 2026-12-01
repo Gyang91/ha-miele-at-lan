@@ -103,6 +103,8 @@ class SetupResult:
     hass: Hass
     entry: Entry
     tried: dict[str, str | None] = field(default_factory=dict)
+    # What the recovery watcher was started for: missed fab -> known address.
+    watched: dict[str, str] | None = None
 
 
 def run_setup(
@@ -149,6 +151,18 @@ def run_setup(
         miele_lan.MieleLanClient, "from_hex", classmethod(lambda cls, **kw: _Client())
     )
     monkeypatch.setattr(miele_lan, "MieleLanCoordinator", _Coordinator)
+
+    class _Watcher:  # recovery.py has its own tests
+        def __init__(self, *, missing_fabs, known_addresses, **kwargs) -> None:
+            result.watched = {fab: known_addresses.get(fab) for fab in missing_fabs}
+
+        async def async_start(self) -> None:
+            return None
+
+        async def async_stop(self) -> None:
+            return None
+
+    monkeypatch.setattr(miele_lan, "MissedApplianceWatcher", _Watcher)
     monkeypatch.setattr(
         miele_lan.ir, "async_create_issue",
         lambda hass, domain, issue_id, **kw: result.entry.issues.__setitem__(issue_id, kw),

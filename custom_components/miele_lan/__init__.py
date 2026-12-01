@@ -54,9 +54,10 @@ from .enrollment import (
     enroll_all,
     mdns_discover_household,
     mdns_household_ids,
+    signed_get_fabs,
 )
-from . import rediscovery
-from .enrollment_report import issue_translation_placeholders, summary_line
+from .enrollment_report import FailedDevice, issue_translation_placeholders, summary_line
+from .recovery import MissedApplianceWatcher, note_setup_result
 from .push_listener import (
     MielePushListener,
     PushEvent,
@@ -283,6 +284,9 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
                     event.peer_fab, sorted(expected_fabs),
                 )
             else:
+                watcher = runtime.recovery
+                if watcher is not None and watcher.notify_push(event.peer_fab):
+                    return  # a missed appliance is back; the watcher reloads
                 _LOGGER.log(
                     level,
                     "push for unknown fab %s — no coordinator (known: %s)",
@@ -392,8 +396,9 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("[%s] stale-sub cleanup at setup failed: %s", ed.fab, err)
 
+    refresh_failed: list[FailedDevice] = []
     try:
-        coords: dict[str, MieleLanCoordinator] = {}
+        coords: dict[str, tuple[MieleLanCoordinator, MieleLanClient]] = {}
         for ed in enrolled:
             client = MieleLanClient.from_hex(
                 host=ed.host_ip,
@@ -403,26 +408,43 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
             )
             await client.__aenter__()
             runtime.clients.append(client)
-            coords[ed.fab] = MieleLanCoordinator(hass, entry, client, fab=ed.fab, enrollment=ed)
+            coords[ed.fab] = (
+                MieleLanCoordinator(hass, entry, client, fab=ed.fab, enrollment=ed),
+                client,
+            )
 
         async def _first_refresh(fab: str, coord: MieleLanCoordinator) -> None:
             await coord.async_config_entry_first_refresh()
             # Registered as soon as it has data, so pushes reach it right away.
             runtime.coordinators[fab] = coord
 
-        # return_exceptions: let every refresh finish before the cleanup below
-        # closes the clients, then re-raise the first failure as before.
-        errors = [
-            r for r in await asyncio.gather(
-                *(_first_refresh(fab, c) for fab, c in coords.items()),
-                return_exceptions=True,
-            )
-            if isinstance(r, BaseException)
-        ]
-        if errors:
-            raise errors[0]
+        # One appliance failing its first refresh (a flaky dryer answering
+        # 404 or timing out) used to fail the whole entry, taking every other
+        # appliance down with it until Home Assistant's retry. It is now left
+        # out like an appliance that could not be enrolled, and the recovery
+        # watcher below brings it back. Only no working appliance at all is
+        # still ConfigEntryNotReady (further down).
+        results = await asyncio.gather(
+            *(_first_refresh(fab, coord) for fab, (coord, _client) in coords.items()),
+            return_exceptions=True,
+        )
+        for (fab, (_coord, client)), result in zip(coords.items(), results):
+            if not isinstance(result, Exception):
+                continue
+            _LOGGER.warning("[%s] first refresh failed, leaving it out: %s", fab, result)
+            refresh_failed.append(FailedDevice(fab=fab, reason=f"first refresh failed: {result}"))
+            runtime.clients.remove(client)
+            try:
+                await client.__aexit__(None, None, None)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("[%s] client close raised: %s", fab, err)
+        for result in results:
+            if isinstance(result, BaseException) and not isinstance(result, Exception):
+                raise result  # cancellation and the like are not appliance faults
         # Keep the enrollment order, whatever order the refreshes finished in.
-        runtime.coordinators = {fab: runtime.coordinators[fab] for fab in coords}
+        runtime.coordinators = {
+            fab: runtime.coordinators[fab] for fab in coords if fab in runtime.coordinators
+        }
     except Exception:
         # Any failure here would otherwise leak the listener and all
         # already-opened clients — see issue #2's NotRunningException loop.
@@ -453,7 +475,7 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
     ir.async_delete_issue(hass, DOMAIN, rejected_issue_id)
 
     issue_id = f"unenrolled_devices_{entry.entry_id}"
-    failed = enrollment_result.failed
+    failed = enrollment_result.failed + refresh_failed
     line = summary_line(len(runtime.coordinators), failed)
     if failed:
         _LOGGER.warning(line)
@@ -470,32 +492,6 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
         _LOGGER.info(line)
         ir.async_delete_issue(hass, DOMAIN, issue_id)
 
-    # An appliance that was off or asleep during setup is set up once it is
-    # reachable again (rediscovery.py), instead of waiting for a manual reload.
-    missing = {device.fab for device in failed}
-    first_delay = rediscovery.setup_finished(hass, entry.entry_id, missing)
-    if first_delay is not None:
-
-        async def _discover() -> set[str]:
-            results = await mdns_discover_household(
-                group_id_hex=group_id,
-                group_key_hex=group_key,
-                timeout=4.0,
-                zeroconf=shared_zc,
-                exclude_ha_fab=ha_fab,
-                exclude_ip=ha_lan_ip,
-                exclude_ip_is_configured=advertise_is_configured,
-            )
-            return {r["fabNr"] for r in results if r.get("fabNr")}
-
-        entry.async_create_background_task(
-            hass,
-            rediscovery.async_watch_for_missing(
-                hass, entry.entry_id, missing, _discover, first_delay
-            ),
-            name=f"{DOMAIN}_rediscovery",
-        )
-
     # Released by Home Assistant itself when the entry unloads.
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     entry.runtime_data = runtime
@@ -511,12 +507,58 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
     # nothing in setup depends on it, so it runs in the background instead of
     # making setup wait for the slowest appliance. Cancelled if the entry
     # unloads first.
+    # Appliances left out after a failed first refresh are skipped: they just
+    # failed to answer, and the next setup sweeps them.
     async def _cleanup_all() -> None:
-        await asyncio.gather(*(_cleanup(ed) for ed in enrolled))
+        await asyncio.gather(
+            *(_cleanup(ed) for ed in enrolled if ed.fab in runtime.coordinators)
+        )
 
     entry.async_create_background_task(
         hass, _cleanup_all(), name=f"{DOMAIN}_stale_subscription_cleanup"
     )
+
+    # Appliances setup could not enrol (off, asleep, flaky Wi-Fi) come back
+    # through a reload once they are reachable, instead of staying unavailable
+    # until the user reloads by hand.
+    missing = expected_fabs - set(runtime.coordinators)
+    note_setup_result(hass, entry.entry_id, missing)
+    if missing:
+        # Where each missed appliance was last seen: remembered from an earlier
+        # setup (addresses.py), enrolled by this one (an appliance whose first
+        # refresh failed), configured statically or found by this setup's
+        # mDNS browse.
+        known_addresses = {
+            **remembered,
+            **{ed.fab: ed.host_ip for ed in enrolled},
+            **merged_static_ips,
+        }
+        watcher = MissedApplianceWatcher(
+            hass=hass,
+            entry_id=entry.entry_id,
+            missing_fabs=missing,
+            # Only working appliances: a missed one's announcements must count.
+            enrolled_ips={
+                ed.host_ip for ed in enrolled if ed.fab in runtime.coordinators
+            },
+            known_addresses={
+                fab: ip for fab, ip in known_addresses.items() if fab in missing
+            },
+            group_id=group_id,
+            exclude_ha_fab=ha_fab,
+            # Quiet: an appliance that stays off fails this every check, and
+            # its unavailable entities already say so.
+            probe=lambda ip: signed_get_fabs(
+                ip=ip, group_id_hex=group_id, group_key_hex=group_key,
+                failure_level=logging.DEBUG,
+            ),
+            zeroconf=shared_zc,
+            create_task=lambda coro, name: entry.async_create_background_task(
+                hass, coro, name
+            ),
+        )
+        runtime.recovery = watcher
+        await watcher.async_start()
     return True
 
 
