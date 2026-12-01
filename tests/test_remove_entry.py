@@ -123,3 +123,24 @@ def test_manual_entry_contacts_nothing(clients, remember, stored_addresses) -> N
     asyncio.run(miele_lan.async_remove_entry(_hass(), _entry(flow_kind="manual")))
     assert clients == []
     assert stored_addresses == {}
+
+
+def test_removing_the_entry_deletes_every_appliance_issue(
+    clients, remember, stored_addresses, monkeypatch
+) -> None:
+    deleted: list[str] = []
+    monkeypatch.setattr(
+        miele_lan.ir, "async_delete_issue", lambda hass, domain, issue_id: deleted.append(issue_id),
+    )
+    remember({FAB: "192.0.2.10"})
+    entry = _entry(static_ips={"000000000003": "192.0.2.30"})
+    entry.data["devices"] = [{"fabNr": "000000000002"}]
+
+    asyncio.run(miele_lan.async_remove_entry(_hass(), entry))
+
+    assert sorted(deleted) == [
+        "unenrolled_devices_entry",
+        f"unenrolled_entry_{FAB}",
+        "unenrolled_entry_000000000002",
+        "unenrolled_entry_000000000003",
+    ]

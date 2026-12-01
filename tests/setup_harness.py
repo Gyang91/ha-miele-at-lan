@@ -163,6 +163,7 @@ def run_setup(
             return None
 
     monkeypatch.setattr(miele_lan, "MissedApplianceWatcher", _Watcher)
+    monkeypatch.setattr(miele_lan, "registered_appliance_name", lambda hass, entry_id, fab: None)
     monkeypatch.setattr(
         miele_lan.ir, "async_create_issue",
         lambda hass, domain, issue_id, **kw: result.entry.issues.__setitem__(issue_id, kw),
