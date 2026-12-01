@@ -2310,6 +2310,11 @@
         }
       }
     },
+    "number": {
+      "target_temperature": {
+        "name": "Soll-Temperatur"
+      }
+    },
     "select": {
       "fan_run_on_time": {
         "name": "Lüfter-Nachlaufzeit",
