@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from .api import MieleLanClient
 from .coordinator import MieleLanCoordinator
 from .push_listener import MielePushListener
+from .recovery import MissedApplianceWatcher
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,6 +31,9 @@ class MieleLanRuntimeData:
     # Per fab: where setup took the appliance's address from ("discovered",
     # "configured" or "remembered"; see addresses.py). For the diagnostics.
     address_sources: dict[str, str] = field(default_factory=dict)
+    # Watches for appliances setup missed, and reloads once one is back
+    # (recovery.py). None while every appliance is set up.
+    recovery: MissedApplianceWatcher | None = None
 
     async def async_close(self) -> None:
         """Stop the push listener and close every client. Never raises.
@@ -38,6 +42,11 @@ class MieleLanRuntimeData:
         listener still holds an mDNS registration and a bound port, and
         leaving it alive makes the next setup attempt fail (issue #2).
         """
+        if self.recovery is not None:
+            try:
+                await self.recovery.async_stop()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("recovery watcher stop failed (ignored): %s", err)
         if self.listener is not None:
             try:
                 await self.listener.stop()
