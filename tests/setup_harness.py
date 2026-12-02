@@ -94,6 +94,7 @@ class Hass:
 
         self.config_entries = SimpleNamespace(
             async_schedule_reload=self.reloads.append,
+            async_entries=lambda domain=None: [],
             async_forward_entry_setups=forward,
         )
 
