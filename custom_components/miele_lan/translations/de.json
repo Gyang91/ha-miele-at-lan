@@ -830,7 +830,8 @@
           "pikeperch_fillet_with_vegetables": "Zanderfilet mit Gemüse",
           "quick_microwave": "Schnellmikrowelle",
           "steam_bake": "Dampfbacken",
-          "german_turnip_sliced": "Kohlrabi (in Scheiben)"
+          "german_turnip_sliced": "Kohlrabi (in Scheiben)",
+          "rinse_and_hold": "Vorspülen"
         }
       },
       "program_phase": {
@@ -2001,7 +2002,8 @@
           "pikeperch_fillet_with_vegetables": "Zanderfilet mit Gemüse",
           "quick_microwave": "Schnellmikrowelle",
           "steam_bake": "Dampfbacken",
-          "german_turnip_sliced": "Kohlrabi (in Scheiben)"
+          "german_turnip_sliced": "Kohlrabi (in Scheiben)",
+          "rinse_and_hold": "Vorspülen"
         }
       },
       "program_phase_raw": {
