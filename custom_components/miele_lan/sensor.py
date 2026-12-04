@@ -57,7 +57,7 @@ from .const import (
     is_idle_state,
     parse_minutes_field as _minutes,
 )
-from .coordinator import MieleLanCoordinator, model_name
+from .coordinator import MieleLanCoordinator, MieleLanData, model_name
 from .dop2 import dos_container_field
 from .program_times import program_timestamps, stabilise
 from .entity import MieleLanEntity, add_entities_when_ready
@@ -191,6 +191,18 @@ def _gated_enum(key: str, labels: dict[int, str]) -> Callable[[dict[str, Any]], 
     return fn
 
 
+# On the newer protocol drying step 7 is Hygiene dry, in the app's table and
+# on a TWH780WP. Older dryers keep Smoothing until one says otherwise.
+_DRYING_STEPS_NEW_PROTOCOL = enums.StateDryingStep | {7: "hygiene_dry"}
+
+
+def _drying_steps(data: MieleLanData) -> dict[int, str]:
+    version = (data.ident or {}).get("protocol_version")
+    if str(version) in ("3", "4"):
+        return _DRYING_STEPS_NEW_PROTOCOL
+    return enums.StateDryingStep
+
+
 def _gated_enum_option(key: str, labels: dict[int, str]) -> Callable[[dict[str, Any]], Any]:
     def fn(state: dict[str, Any]) -> Any:
         if _is_idle(state):
@@ -319,6 +331,9 @@ def _finish_time(state: dict[str, Any]) -> _dt.datetime | None:
 class MieleLanSensorDescription(SensorEntityDescription):
     value_fn: Callable[[dict[str, Any]], Any]
     required_state_key: str | None = None
+    # Optional reader that also sees /Ident, for values whose layout depends on
+    # the model or protocol. Takes precedence over value_fn.
+    data_value_fn: Callable[[MieleLanData], Any] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -620,6 +635,7 @@ SENSOR_TYPES: tuple[MieleLanSensorDef, ...] = (
             translation_key="drying_step",
             required_state_key="DryingStep",
             value_fn=_gated_enum("DryingStep", enums.StateDryingStep),
+            data_value_fn=lambda d: _gated_enum("DryingStep", _drying_steps(d))(d.state),
         ),
     ),
     # Spin speed — only appliances with a physical spin cycle. A pure tumble
@@ -694,6 +710,7 @@ SENSOR_TYPES: tuple[MieleLanSensorDef, ...] = (
             entity_registry_enabled_default=False,
             required_state_key="DryingStep",
             value_fn=lambda s: _enum(s, "DryingStep", enums.StateDryingStep),
+            data_value_fn=lambda d: _enum(d.state, "DryingStep", _drying_steps(d)),
         ),
     ),
     # Hob — per-zone power step (PlateStep[N]) plus per-zone Booster from
@@ -1309,8 +1326,12 @@ class MieleLanSensor(MieleLanEntity, SensorEntity):
     def native_value(self) -> Any:
         if not self.coordinator.data:
             return None
+        description = self.entity_description
+        data = self.coordinator.data
         try:
-            return self.entity_description.value_fn(self.coordinator.data.state)
+            if description.data_value_fn is not None:
+                return description.data_value_fn(data)
+            return description.value_fn(data.state)
         except Exception:  # noqa: BLE001
             return None
 
