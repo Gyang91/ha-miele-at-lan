@@ -17,6 +17,7 @@ from custom_components.miele_lan.config_flow import MieleLanOptionsFlow  # noqa:
 from custom_components.miele_lan.const import (  # noqa: E402
     CONF_ADVERTISE_ADDRESS,
     CONF_DEVICES,
+    CONF_PUSH_UPDATES,
     CONF_STATIC_IPS,
     STATIC_IPS_TEXT_FIELD,
 )
@@ -151,3 +152,28 @@ def test_known_devices_prefer_the_users_own_name(monkeypatch) -> None:
     asyncio.run(flow.async_step_known_devices())
 
     assert "Keller (WWI860)" in shown["description_placeholders"]["devices"]
+
+
+# -------------------------------------------------------------- push updates
+def test_push_updates_off_is_stored_and_shown_again(monkeypatch) -> None:
+    entry = _entry()
+    flow = _flow(monkeypatch, entry)
+
+    result = asyncio.run(flow.async_step_known_devices(
+        {CONF_ADVERTISE_ADDRESS: "", FAB: STATIC_IP, CONF_PUSH_UPDATES: False}
+    ))
+
+    assert result["data"] == {CONF_STATIC_IPS: {FAB: STATIC_IP}, CONF_PUSH_UPDATES: False}
+    entry.options = result["data"]
+    assert flow._current_push_updates() is False
+
+
+def test_push_updates_on_is_the_default_and_not_stored(monkeypatch) -> None:
+    flow = _flow(monkeypatch, _entry())
+    assert flow._current_push_updates() is True
+
+    result = asyncio.run(flow.async_step_freeform(
+        {STATIC_IPS_TEXT_FIELD: f"{FAB}={STATIC_IP}", CONF_PUSH_UPDATES: True}
+    ))
+
+    assert CONF_PUSH_UPDATES not in result["data"]
