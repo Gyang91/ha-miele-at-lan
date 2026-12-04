@@ -830,7 +830,8 @@
           "pikeperch_fillet_with_vegetables": "Pikeperch fillet with vegetables",
           "quick_microwave": "Quick microwave",
           "steam_bake": "Steam baking",
-          "german_turnip_sliced": "Kohlrabi (sliced)"
+          "german_turnip_sliced": "Kohlrabi (sliced)",
+          "rinse_and_hold": "Rinse and hold"
         }
       },
       "program_phase": {
@@ -2001,7 +2002,8 @@
           "pikeperch_fillet_with_vegetables": "Pikeperch fillet with vegetables",
           "quick_microwave": "Quick microwave",
           "steam_bake": "Steam baking",
-          "german_turnip_sliced": "Kohlrabi (sliced)"
+          "german_turnip_sliced": "Kohlrabi (sliced)",
+          "rinse_and_hold": "Rinse and hold"
         }
       },
       "program_phase_raw": {
