@@ -831,7 +831,16 @@
           "quick_microwave": "Quick microwave",
           "steam_bake": "Steam baking",
           "german_turnip_sliced": "Kohlrabi (sliced)",
-          "rinse_and_hold": "Rinse and hold"
+          "rinse_and_hold": "Rinse and hold",
+          "cold_pre_wash": "Cold pre-wash",
+          "eco_care": "EcoCare",
+          "filters": "Filters",
+          "glasses": "Glasses",
+          "plastics": "Plastics",
+          "quick_wash": "Quick wash",
+          "rice_special": "Rice special",
+          "short": "Short",
+          "universal": "Universal"
         }
       },
       "program_phase": {
@@ -2003,7 +2012,16 @@
           "quick_microwave": "Quick microwave",
           "steam_bake": "Steam baking",
           "german_turnip_sliced": "Kohlrabi (sliced)",
-          "rinse_and_hold": "Rinse and hold"
+          "rinse_and_hold": "Rinse and hold",
+          "cold_pre_wash": "Cold pre-wash",
+          "eco_care": "EcoCare",
+          "filters": "Filters",
+          "glasses": "Glasses",
+          "plastics": "Plastics",
+          "quick_wash": "Quick wash",
+          "rice_special": "Rice special",
+          "short": "Short",
+          "universal": "Universal"
         }
       },
       "program_phase_raw": {
