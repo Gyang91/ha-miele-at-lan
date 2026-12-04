@@ -831,7 +831,16 @@
           "quick_microwave": "Schnellmikrowelle",
           "steam_bake": "Dampfbacken",
           "german_turnip_sliced": "Kohlrabi (in Scheiben)",
-          "rinse_and_hold": "Vorspülen"
+          "rinse_and_hold": "Vorspülen",
+          "cold_pre_wash": "Kalt vorspülen",
+          "eco_care": "EcoCare",
+          "filters": "Filter",
+          "glasses": "Gläser",
+          "plastics": "Kunststoffe",
+          "quick_wash": "Schnell",
+          "rice_special": "Reis spezial",
+          "short": "Kurz",
+          "universal": "Universal"
         }
       },
       "program_phase": {
@@ -2003,7 +2012,16 @@
           "quick_microwave": "Schnellmikrowelle",
           "steam_bake": "Dampfbacken",
           "german_turnip_sliced": "Kohlrabi (in Scheiben)",
-          "rinse_and_hold": "Vorspülen"
+          "rinse_and_hold": "Vorspülen",
+          "cold_pre_wash": "Kalt vorspülen",
+          "eco_care": "EcoCare",
+          "filters": "Filter",
+          "glasses": "Gläser",
+          "plastics": "Kunststoffe",
+          "quick_wash": "Schnell",
+          "rice_special": "Reis spezial",
+          "short": "Kurz",
+          "universal": "Universal"
         }
       },
       "program_phase_raw": {
