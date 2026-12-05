@@ -152,9 +152,7 @@ def _program_name(coordinator: MieleLanCoordinator, state: dict[str, Any]) -> st
     )
 
 
-ALL_TYPES: tuple[MieleAppliance, ...] = tuple(
-    t for t in MieleAppliance if t is not MieleAppliance.UNKNOWN
-)
+ALL_TYPES: tuple[MieleAppliance, ...] = tuple(MieleAppliance)
 
 # --- enum lookups (translation-key values) -----------------------------------
 STATUS_LABELS = enums.StateStatus
