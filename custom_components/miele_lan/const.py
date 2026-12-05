@@ -206,6 +206,10 @@ PROGRAM_PARAMETER_TARGET_TEMPERATURE = 6  # U16, °C × 100
 DOP2_ERROR_TEMPERATURE_OUT_OF_RANGE = 29270
 # DOP2 GLOBAL_ProgramList leaf — the programmes the appliance offers.
 PROGRAM_LIST_LEAF = 1584
+# `{"Error": n}` in the HTTP 500 a TWH780WP dryer answered to a 2/1577
+# programme selection while Mobile Start was not active; the same write was
+# accepted once Mobile Start was chosen and Start pressed at the machine.
+DOP2_ERROR_MOBILE_START_INACTIVE = 28678
 
 # Opcode → label.  Sourced from MieleDop2Structures.UserRequestOven (akappner/MieleRESTServer)
 # and confirmed working on the H7560BP oven via DOP2 writes (light, switch on/off). Not
