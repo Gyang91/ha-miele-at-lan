@@ -107,20 +107,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: MieleLanConfigEntry) -> 
             entry.entry_id,
         )
         return False
-    _drop_refresh_token(hass, entry)
     return await _setup_cloud(hass, entry)
 
 
-def _drop_refresh_token(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Remove the Miele cloud refresh token older versions stored.
-
-    Nothing at runtime talks to the cloud: the household GroupKey is fetched
-    once, during setup. Keeping a live cloud credential (and renewing it every
-    50 minutes) gave nothing in return.
-    """
-    if CONF_REFRESH_TOKEN in entry.data:
-        data = {k: v for k, v in entry.data.items() if k != CONF_REFRESH_TOKEN}
-        hass.config_entries.async_update_entry(entry, data=data)
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """2.1 → 2.2: drop the Miele refresh token, which nothing ever used.
+    Version 1 entries are the legacy single-device schema and stay unloaded."""
+    if entry.version != 2:
+        return False
+    if entry.minor_version < 2:
+        hass.config_entries.async_update_entry(
+            entry,
+            data={k: v for k, v in entry.data.items() if k != CONF_REFRESH_TOKEN},
+            minor_version=2,
+        )
+    return True
 
 
 def _merge_mdns_adoptions(
