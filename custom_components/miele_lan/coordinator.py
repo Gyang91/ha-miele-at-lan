@@ -98,6 +98,16 @@ IDENT_SETUP_RETRY_DELAY = 1.0  # seconds between those retries.
 POLL_FAILURE_TOLERANCE = 2  # consecutive failed polls tolerated before UpdateFailed
 NOTIFICATIONS_MAX_MISSES = 3  # 2/131 reads without an answer before giving up
 PROGRAM_LIST_MAX_MISSES = 3  # 2/1584 reads without a list before giving up
+# After a programme or option write a TWH780WP still served the old
+# ProgramID on an immediate /State read; two seconds later it had the new one.
+WRITE_SETTLE_SECONDS = 2
+# Laundry types that get the Programme select (a tumble dryer only with a
+# known module other than an EK037, see program_select_supported).
+_LAUNDRY_PROGRAM_SELECT_TYPES = (
+    MieleAppliance.WASHING_MACHINE,
+    MieleAppliance.TUMBLE_DRYER,
+    MieleAppliance.WASHER_DRYER,
+)
 
 
 def model_name(ident: dict[str, Any]) -> str:
@@ -306,6 +316,27 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
         WTR870 washer-dryer that answers 2/1585 takes the power write.
         """
         return bool(self._data.device_context)
+
+    @property
+    def program_select_supported(self) -> bool:
+        """Whether the programme list (DOP2 2/1584) is read and offered as a
+        Programme select: dishwashers, washing machines, washer-dryers, and
+        tumble dryers whose network module is known and not an EK037.
+
+        On FW 04.05 a TCR870WP dryer dropped off Wi-Fi for about a minute on
+        a plain read of 2/1577, and a WCR890 washer's 2/1577 did not follow
+        its panel (#61). A WTR870 washer-dryer with the same module took a
+        programme from the select, so only dryers are left out.
+        """
+        device_type = self.device_type
+        if device_type in DISHWASHER_FAMILY:
+            return True
+        if device_type not in _LAUNDRY_PROGRAM_SELECT_TYPES:
+            return False
+        if device_type is not MieleAppliance.TUMBLE_DRYER:
+            return True
+        module = "".join(str(self._data.ident.get("xkm_tech_type") or "").upper().split())
+        return bool(module) and not module.startswith("EK037")
 
     @property
     def power_dop1_supported(self) -> bool:
@@ -750,6 +781,52 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
             return
         self._data.door_state = self._data.device_context.get("door_state")
 
+    async def _maybe_fetch_program_list(self) -> None:
+        """Read the programme list (DOP2 2/1584) once per HA run, where
+        `program_select_supported` offers it.
+
+        Only in a poll where 2/1585 just answered 200: the appliance is awake
+        and serves unit 2 leaves above 1000. EK037 firmware times out on
+        those and a timeout stalls its whole HTTP server (#15), so a unit
+        that never answered 2/1585 is never probed. A sleeping washer or
+        dryer is never woken for 2/1585 (#65), so its list is read the
+        first time it is on while Home Assistant runs. Gives up after
+        PROGRAM_LIST_MAX_MISSES reads without a usable list.
+        """
+        if (
+            not self.program_select_supported
+            or not self._device_context_fresh
+            or self._data.program_list is not None
+            or self._program_list_misses >= PROGRAM_LIST_MAX_MISSES
+        ):
+            return
+        try:
+            st, body = await self.client.request(
+                "GET",
+                f"/Devices/{self.fab}/DOP2/2/{PROGRAM_LIST_LEAF}?idx1=0&idx2=0",
+                allowed_status=(200, 403, 404, 500),
+            )
+        except Exception as err:  # noqa: BLE001
+            self._program_list_misses += 1
+            _LOGGER.debug("[%s] DOP2 2/1584 read failed: %s", self.fab, err)
+            return
+        ids = parse_program_list(body) if st == 200 else []
+        if not ids:
+            self._program_list_misses += 1
+            if st in (403, 404):
+                self._program_list_misses = PROGRAM_LIST_MAX_MISSES
+            _LOGGER.debug(
+                "[%s] DOP2 2/1584 gave no programme list (HTTP %d, %d bytes)",
+                self.fab, st, len(body),
+            )
+            return
+        self._data.program_list = ids
+
+    async def async_refresh_after_laundry_write(self) -> None:
+        """Refresh once a washer or dryer has taken a programme write over."""
+        await asyncio.sleep(WRITE_SETTLE_SECONDS)
+        await self.async_request_refresh()
+
     async def _maybe_refresh_notifications(self) -> None:
         """Read the dishwasher's active notifications (DOP2 2/131, #15).
 
@@ -800,44 +877,6 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
             "[%s] DOP2 2/131 gave no notifications (HTTP %d, %d bytes), miss %d/%d",
             self.fab, st, len(body), self._notifications_misses, NOTIFICATIONS_MAX_MISSES,
         )
-    async def _maybe_fetch_program_list(self) -> None:
-        """Read the dishwasher's programme list (DOP2 2/1584) once per HA run.
-
-        Only in a poll where 2/1585 just answered 200: the appliance is awake
-        and serves unit 2 leaves above 1000. EK037 firmware times out on
-        those and a timeout stalls its whole HTTP server (#15), so a unit
-        that never answered 2/1585 is never probed. Gives up after
-        PROGRAM_LIST_MAX_MISSES reads without a usable list.
-        """
-        if (
-            self.device_type not in DISHWASHER_FAMILY
-            or not self._device_context_fresh
-            or self._data.program_list is not None
-            or self._program_list_misses >= PROGRAM_LIST_MAX_MISSES
-        ):
-            return
-        try:
-            st, body = await self.client.request(
-                "GET",
-                f"/Devices/{self.fab}/DOP2/2/{PROGRAM_LIST_LEAF}?idx1=0&idx2=0",
-                allowed_status=(200, 403, 404, 500),
-            )
-        except Exception as err:  # noqa: BLE001
-            self._program_list_misses += 1
-            _LOGGER.debug("[%s] DOP2 2/1584 read failed: %s", self.fab, err)
-            return
-        ids = parse_program_list(body) if st == 200 else []
-        if not ids:
-            self._program_list_misses += 1
-            if st in (403, 404):
-                self._program_list_misses = PROGRAM_LIST_MAX_MISSES
-            _LOGGER.debug(
-                "[%s] DOP2 2/1584 gave no programme list (HTTP %d, %d bytes)",
-                self.fab, st, len(body),
-            )
-            return
-        self._data.program_list = ids
-
     async def _maybe_refresh_hood_filters(self) -> None:
         """Read the hood's grease/charcoal filter saturation grades.
 
