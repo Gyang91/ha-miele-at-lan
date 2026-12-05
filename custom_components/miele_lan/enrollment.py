@@ -401,8 +401,12 @@ async def cleanup_stale_subscriptions(
     Returns the number of slots deleted. Best-effort; failures are logged
     but don't abort.
     """
+    found = {"slots": 0, "ours": 0}
+
     def stale(callback: str) -> bool:
         ha_fabs = re.findall(r"Devices/(000999\d{6})/", callback)
+        found["slots"] += 1
+        found["ours"] += our_ha_fab in ha_fabs
         if remove_ours:
             return bool(ha_fabs)
         return any(f != our_ha_fab for f in ha_fabs)
@@ -423,9 +427,15 @@ async def cleanup_stale_subscriptions(
             # range (live observation: typical max ≤ 32) and stop after many
             # consecutive 404s to bound the scan.
             listed = await _list_subscription_slots(c)
-            return await delete_subscriptions(
+            deleted = await delete_subscriptions(
                 c.raw, fab, stale, max_misses=16, slots=listed
             )
+            _LOGGER.debug(
+                "[%s] subscription slots found after setup: %d, %d with our "
+                "callback, %d deleted",
+                fab, found["slots"], found["ours"], deleted,
+            )
+            return deleted
     except TRANSPORT_ERRORS as err:
         # The sweep runs in the background and is retried on the next setup;
         # an appliance that does not answer right now is not worth a warning.
