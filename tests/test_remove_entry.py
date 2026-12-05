@@ -5,9 +5,12 @@ where each appliance was enrolled (addresses.py, kept across restarts) and
 `async_remove_entry` uses that, then forgets it.
 """
 import asyncio
+import json
+import logging
 from types import MappingProxyType, SimpleNamespace
 
 import pytest
+from asyncmiele.exceptions.network import NetworkTimeoutError
 
 import custom_components.miele_lan as miele_lan
 from .conftest import remembered_key
@@ -24,6 +27,9 @@ class _Raw:
 
     async def _request_bytes(self, method, resource, **kwargs):
         self.calls.append((method, resource))
+        if method == "GET" and resource == "/Subscriptions/":
+            listing = {str(n): {"href": f"{n}/"} for n in self.slots}
+            return 200, json.dumps(listing).encode()
         if method == "GET":
             n = int(resource.strip("/").split("/")[-1])
             if n in self.slots:
@@ -32,14 +38,19 @@ class _Raw:
         return 204, b""
 
 
+SLOTS = {
+    1: '{"Callback":"Cloud"}',
+    2: f'{{"Callback":"http://ha.local.:18082/Devices/{HA_FAB}/SuperVision/{FAB}/State/"}}',
+    3: f'{{"Callback":"http://x.local.:18082/Devices/{OTHER_HA_FAB}/SuperVision/{FAB}/State/"}}',
+    4: '{"Callback":"http://Miele-x.local.:80/Devices/000000000002/SuperVision/1/State/"}',
+    5: f'{{"Callback":"http://ha.local.:18082/Devices/{HA_FAB}/SuperVision/{FAB}/Ident/"}}',
+}
+
+
 @pytest.fixture
 def clients(monkeypatch):
     created: list[tuple[str, str, _Raw]] = []
-    slots = {
-        1: '{"Callback":"Cloud"}',
-        2: f'{{"Callback":"http://ha.local.:18082/Devices/{HA_FAB}/SuperVision/{FAB}/State/"}}',
-        3: f'{{"Callback":"http://x.local.:18082/Devices/{OTHER_HA_FAB}/SuperVision/{FAB}/State/"}}',
-    }
+    slots = dict(SLOTS)
 
     class _Client:
         def __init__(self, raw: _Raw) -> None:
@@ -97,7 +108,7 @@ def test_mdns_household_is_cleaned_up_at_the_enrolled_address(
     assert [(ip, fab) for ip, fab, _ in clients] == [("192.0.2.10", FAB)]
     calls = clients[0][2].calls
     assert ("PUT", f"/Devices/{FAB}/SuperVision/{HA_FAB}") in calls
-    assert [r for m, r in calls if m == "DELETE"] == ["/Subscriptions/2/"]
+    assert [r for m, r in calls if m == "DELETE"] == ["/Subscriptions/2/", "/Subscriptions/5/"]
     # ...and the remembered addresses are deleted with the entry.
     assert stored_addresses == {}
 
@@ -144,3 +155,84 @@ def test_removing_the_entry_deletes_every_appliance_issue(
         "unenrolled_entry_000000000002",
         "unenrolled_entry_000000000003",
     ]
+
+
+def test_removal_reads_the_listing_and_only_the_listed_slots(clients, remember) -> None:
+    remember({FAB: "192.0.2.10"})
+    asyncio.run(miele_lan.async_remove_entry(_hass(), _entry()))
+
+    calls = clients[0][2].calls
+    assert calls == [
+        ("PUT", f"/Devices/{FAB}/SuperVision/{HA_FAB}"),
+        ("GET", "/Subscriptions/"),
+        ("GET", "/Subscriptions/1/"),
+        ("GET", "/Subscriptions/2/"),
+        ("DELETE", "/Subscriptions/2/"),
+        ("GET", "/Subscriptions/3/"),
+        ("GET", "/Subscriptions/4/"),
+        ("GET", "/Subscriptions/5/"),
+        ("DELETE", "/Subscriptions/5/"),
+    ]
+
+
+def test_removal_leaves_other_installs_and_peers_alone(clients, remember) -> None:
+    remember({FAB: "192.0.2.10"})
+    asyncio.run(miele_lan.async_remove_entry(_hass(), _entry()))
+
+    deleted = {r for m, r in clients[0][2].calls if m == "DELETE"}
+    assert deleted == {"/Subscriptions/2/", "/Subscriptions/5/"}
+
+
+def test_removal_deletes_our_slots_when_the_withdrawal_is_refused(clients, remember, monkeypatch) -> None:
+    answer = _Raw._request_bytes
+
+    async def _refusing(self, method, resource, **kwargs):
+        if method == "PUT":
+            self.calls.append((method, resource))
+            raise RuntimeError("HTTP 500")
+        return await answer(self, method, resource, **kwargs)
+
+    monkeypatch.setattr(_Raw, "_request_bytes", _refusing)
+    remember({FAB: "192.0.2.10"})
+    asyncio.run(miele_lan.async_remove_entry(_hass(), _entry()))
+
+    deleted = [r for m, r in clients[0][2].calls if m == "DELETE"]
+    assert deleted == ["/Subscriptions/2/", "/Subscriptions/5/"]
+
+
+def test_removal_gives_up_on_an_appliance_that_times_out(clients, remember, monkeypatch, caplog) -> None:
+    async def _silent(self, method, resource, **kwargs):
+        self.calls.append((method, resource))
+        raise NetworkTimeoutError("")
+
+    monkeypatch.setattr(_Raw, "_request_bytes", _silent)
+    caplog.set_level(logging.DEBUG)
+    remember({FAB: "192.0.2.10"})
+    asyncio.run(miele_lan.async_remove_entry(_hass(), _entry()))
+
+    assert clients[0][2].calls == [("PUT", f"/Devices/{FAB}/SuperVision/{HA_FAB}")]
+    # Nothing retries a removal, so the fork says what was left behind.
+    warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1 and "left in place" in warnings[0]
+
+
+def test_removal_cleans_up_appliances_concurrently(clients, remember, monkeypatch) -> None:
+    in_flight = 0
+    peak = 0
+
+    async def _slow(self, method, resource, **kwargs):
+        nonlocal in_flight, peak
+        self.calls.append((method, resource))
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.01)
+        in_flight -= 1
+        raise NetworkTimeoutError("")
+
+    monkeypatch.setattr(_Raw, "_request_bytes", _slow)
+    hosts = {FAB: "192.0.2.10", "000000000002": "192.0.2.20"}
+    remember(hosts)
+    asyncio.run(miele_lan.async_remove_entry(_hass(), _entry()))
+
+    assert sorted(fab for _, fab, _ in clients) == sorted(hosts)
+    assert peak == 2

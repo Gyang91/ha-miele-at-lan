@@ -381,12 +381,18 @@ async def cleanup_stale_subscriptions(
     group_key_hex: str,
     our_ha_fab: str,
     remove_ours: bool = False,
+    only_ours: bool = False,
 ) -> int:
     """Walk an appliance's `/Subscriptions/` and delete orphan HA-listener slots.
 
     With `remove_ours` (push updates switched off) our own slots go too, and
     our SuperVision entry is withdrawn first, so the appliance has nothing
     left to send us.
+
+    With `only_ours` (the entry is being removed) our SuperVision entry is
+    withdrawn and only the slots whose entry names our HA fab are deleted;
+    other installs' slots are left to their own setup sweep. A refused
+    withdrawal does not stop the slot deletion.
 
     A slot is "stale" when:
       - Callback is an `http://Miele-…local.:18082/Devices/000999XXXXXX/…` URL, and
@@ -407,6 +413,8 @@ async def cleanup_stale_subscriptions(
         ha_fabs = re.findall(r"Devices/(000999\d{6})/", callback)
         found["slots"] += 1
         found["ours"] += our_ha_fab in ha_fabs
+        if only_ours:
+            return our_ha_fab in callback
         if remove_ours:
             return bool(ha_fabs)
         return any(f != our_ha_fab for f in ha_fabs)
@@ -415,12 +423,19 @@ async def cleanup_stale_subscriptions(
         async with MieleLanClient.from_hex(
             host_ip, group_id_hex, group_key_hex, fab, timeout=6.0
         ) as c:
-            if remove_ours:
-                await c.raw._request_bytes(
-                    "PUT", f"/Devices/{fab}/SuperVision/{our_ha_fab}",
-                    body=json.dumps({"Show": False, "Signal": False}).encode(),
-                    allowed_status=(200, 201, 202, 204, 400, 404),
-                )
+            if remove_ours or only_ours:
+                try:
+                    await c.raw._request_bytes(
+                        "PUT", f"/Devices/{fab}/SuperVision/{our_ha_fab}",
+                        body=json.dumps({"Show": False, "Signal": False}).encode(),
+                        allowed_status=(200, 201, 202, 204, 400, 404),
+                    )
+                except TRANSPORT_ERRORS:
+                    raise
+                except Exception as err:  # noqa: BLE001
+                    if not only_ours:
+                        raise
+                    _LOGGER.debug("[%s] SuperVision withdrawal refused: %s", fab, err)
             # `GET /Subscriptions/` names every live slot in one request. Only
             # if an appliance does not answer it, fall back to probing slot
             # numbers: they are monotonic and never reused, so scan a wide
@@ -431,12 +446,21 @@ async def cleanup_stale_subscriptions(
                 c.raw, fab, stale, max_misses=16, slots=listed
             )
             _LOGGER.debug(
-                "[%s] subscription slots found after setup: %d, %d with our "
+                "[%s] subscription slots found %s: %d, %d with our "
                 "callback, %d deleted",
-                fab, found["slots"], found["ours"], deleted,
+                fab, "on entry removal" if only_ours else "after setup",
+                found["slots"], found["ours"], deleted,
             )
             return deleted
     except TRANSPORT_ERRORS as err:
+        if only_ours:
+            # Nothing retries a removal: say what was left behind.
+            _LOGGER.warning(
+                "[%s @ %s] appliance not reachable; its subscription for this "
+                "Home Assistant was left in place: %s",
+                fab, host_ip, type(err).__name__,
+            )
+            return 0
         # The sweep runs in the background and is retried on the next setup;
         # an appliance that does not answer right now is not worth a warning.
         _LOGGER.debug(

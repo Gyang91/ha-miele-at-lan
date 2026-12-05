@@ -173,6 +173,7 @@ def test_removal_stops_walking_when_an_appliance_drops_off(monkeypatch) -> None:
 
     assert raw.calls == [
         ("PUT", f"/Devices/000000000000/SuperVision/{HA_FAB}"),
+        ("GET", "/Subscriptions/"),
         ("GET", "/Subscriptions/1/"),
         ("DELETE", "/Subscriptions/1/"),
         ("GET", "/Subscriptions/2/"),
