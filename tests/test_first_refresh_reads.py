@@ -5,7 +5,6 @@ a TWV680WP, DOP2 2/1585 times out after 10 s on every start, so setup took
 10 s longer than it had to. The optional DOP2 and filter reads now start with
 the next poll; their entities are added once their data arrives.
 """
-from types import SimpleNamespace
 
 import pytest
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -22,7 +21,7 @@ class _Client:
 
     async def get_state(self):
         # On (2): the fork skips 2/1585 while the appliance is off.
-        return SimpleNamespace(raw_state={"Status": 2})
+        return {"Status": 2}
 
 
 @pytest.fixture
