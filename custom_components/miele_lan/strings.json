@@ -3375,9 +3375,6 @@
       }
     },
     "fan": {
-      "extractor": {
-        "name": "Extractor"
-      },
       "ventilation": {
         "name": "Ventilation",
         "state_attributes": {

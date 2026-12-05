@@ -3375,9 +3375,6 @@
       }
     },
     "fan": {
-      "extractor": {
-        "name": "Dunstabzug"
-      },
       "ventilation": {
         "name": "Lüfter",
         "state_attributes": {

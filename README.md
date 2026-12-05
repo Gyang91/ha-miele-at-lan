@@ -51,7 +51,7 @@ Diagnostic entities (raw enums, WLAN info, push state, firmware version) are cre
 
 ### Integrated extractor speed (KMDA7876)
 
-Read-only **Extractor speed** sensor (Off, 1–3, Boost) and read-only **Extractor** fan entity (0 / 25 / 50 / 75 / 100 %, 100 % = Boost). Discrete steps, not measured airflow. No fan control.
+Read-only **Extractor speed** sensor (Off, 1–3, Boost). Discrete steps, not measured airflow. The extractor cannot be changed from Home Assistant, nor from the Miele app. (Earlier versions also had a read-only **Extractor** fan entity showing the same speed; use the sensor instead.)
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
