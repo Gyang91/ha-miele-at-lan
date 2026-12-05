@@ -4,7 +4,6 @@ The address used to be read with getattr(client, "host", None) from a client
 that had no `host`, so it never showed. http://<ip>/ is the appliance's
 signed JSON API, so the card gets no "Visit device" link.
 """
-from types import SimpleNamespace
 
 import pytest
 from homeassistant.core import HomeAssistant

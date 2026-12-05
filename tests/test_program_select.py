@@ -6,7 +6,6 @@ and attr 3 SelectionType, the same as the app's laundry SelectProgramAction.
 """
 import struct
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
