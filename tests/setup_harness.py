@@ -14,7 +14,6 @@ from types import MappingProxyType, SimpleNamespace
 
 import custom_components.miele_lan as miele_lan
 from custom_components.miele_lan.enrollment import (
-    DeviceIpResolver,
     EnrolledDevice,
     EnrollmentResult,
 )

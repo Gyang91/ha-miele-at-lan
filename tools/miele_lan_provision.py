@@ -37,14 +37,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
-import binascii
 import json
 import re
 import secrets
-import socket
 import ssl
 import sys
-import time
 from pathlib import Path
 from typing import Any
 

@@ -5,17 +5,14 @@ status reaches the caller as the same readable error a refused ProcessAction
 gives, instead of the transport's own exception.
 """
 import asyncio
-from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
-import custom_components.miele_lan.coordinator as coordinator_mod
 from custom_components.miele_lan.api import (
     ActionRejectedError,
     MieleLanClient,
 )
-from custom_components.miele_lan.const import MieleAppliance
 from custom_components.miele_lan.transport import ResponseError
 from tests.support import ScriptedTransport
 
