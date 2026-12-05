@@ -5,7 +5,7 @@ import email.utils
 import json
 from types import SimpleNamespace
 
-from asyncmiele.utils import crypto
+from custom_components.miele_lan.transport import encrypt, sign_request
 
 from custom_components.miele_lan import push_listener
 from custom_components.miele_lan.push_listener import MielePushListener, _miele_pad
@@ -110,14 +110,13 @@ def _signed(n: int, *, status: int = 5, tamper: bool = False):
         "Accept": "application/vnd.miele.v1+json",
         "Date": date,
     }
-    auth, iv = crypto.build_auth_header(
-        method="PUT", host=headers["Host"], resource=PATH, date=date,
+    auth, iv = sign_request(
+        "PUT", headers["Host"], resource=PATH, date=date,
         group_id=bytes.fromhex(GROUP_ID), group_key=bytes.fromhex(GROUP_KEY),
-        content_type_header=headers["Content-Type"], accept_header=headers["Accept"],
-        body=padded,
+        content_type=headers["Content-Type"], body=padded,
     )
     gk = bytes.fromhex(GROUP_KEY)
-    body = crypto.encrypt_payload(padded, gk[: len(gk) // 2], iv)
+    body = encrypt(padded, gk[: len(gk) // 2], iv)
     headers["Authorization"] = auth
     if tamper:
         headers["Date"] = email.utils.formatdate(1_790_000_000 + n + 1, usegmt=True)

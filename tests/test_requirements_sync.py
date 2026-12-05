@@ -25,9 +25,10 @@ def test_manifest_requirements_match_tested_pins() -> None:
     manifest = json.loads(
         (ROOT / "custom_components" / "miele_lan" / "manifest.json").read_text()
     )
-    shipped = _pins(manifest["requirements"])
+    # None today: the integration signs and sends its own requests. A
+    # requirement added later must still be the version that is tested.
+    shipped = _pins(manifest.get("requirements", []))
     tested = _pins((ROOT / "requirements_test.txt").read_text().splitlines())
-    assert shipped, "manifest.json pins no requirement"
     for name, version in shipped.items():
         assert tested.get(name) == version, (
             f"{name}: manifest.json ships {version}, "

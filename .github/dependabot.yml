@@ -1,8 +1,9 @@
 # Weekly dependency update pull requests (GitHub Dependabot, free for public
 # repositories). Test dependencies (`chore(deps)`) and workflow actions
-# (`ci(deps)`) do not trigger a release. The shipped requirement (asyncmiele)
-# lives in custom_components/miele_lan/manifest.json, which Dependabot does
-# not read.
+# (`ci(deps)`) do not trigger a release. The integration ships no Python
+# requirement of its own (manifest.json); were one added there, Dependabot
+# would not read it, and tests/test_requirements_sync.py would ask for the
+# same pin here.
 version: 2
 updates:
   - package-ecosystem: pip
