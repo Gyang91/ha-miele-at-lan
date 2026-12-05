@@ -239,7 +239,7 @@ def dos_container_field(ctx: dict[str, Any], idx: int, key: str) -> Any:
     if not containers or len(containers) <= idx:
         return None
     container = containers[idx]
-    if not container.get("bitmask_inserted"):
+    if not isinstance(container, dict) or not container.get("bitmask_inserted"):
         return None
     return container.get(key)
 

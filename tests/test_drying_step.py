@@ -30,6 +30,8 @@ def test_sensor_entity_reads_through_data_value_fn() -> None:
     definition = next(d for d in SENSOR_TYPES if d.description.key == "drying_step")
     data = SimpleNamespace(ident={"protocol_version": 4}, state={"Status": 5, "DryingStep": 7})
     entity = SimpleNamespace(
-        coordinator=SimpleNamespace(data=data), entity_description=definition.description
+        coordinator=SimpleNamespace(data=data),
+        entity_description=definition.description,
+        _miele_read=lambda fn, arg, log: fn(arg),
     )
     assert MieleLanSensor.native_value.fget(entity) == "hygiene_dry"

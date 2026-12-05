@@ -23,10 +23,11 @@ from .const import (
     TWINDOS_FAMILY,
     WINE_FAMILY,
     MieleAppliance,
+    remote_enable_slot,
 )
 from .coordinator import MieleLanCoordinator, MieleLanData
 from .dop2 import dos_container_field
-from .entity import MieleLanEntity, add_entities_when_ready
+from .entity import MieleLanEntity, ReadLog, add_entities_when_ready
 from .runtime import MieleLanConfigEntry
 from .extended_state import hob_zone_count, parse_hob_extended_state
 
@@ -147,7 +148,7 @@ BINARY_SENSOR_TYPES: tuple[MieleLanBinarySensorDef, ...] = (
         description=MieleLanBinarySensorDescription(
             key="smart_grid",
             translation_key="smart_grid",
-            is_on_fn=lambda s: bool((s.get("RemoteEnable") or [0, 0, 0])[1]),  # type: ignore[index]
+            is_on_fn=lambda s: remote_enable_slot(s, 1, bool, absent=False),
         ),
     ),
     MieleLanBinarySensorDef(
@@ -155,7 +156,7 @@ BINARY_SENSOR_TYPES: tuple[MieleLanBinarySensorDef, ...] = (
         description=MieleLanBinarySensorDescription(
             key="mobile_start",
             translation_key="mobile_start",
-            is_on_fn=lambda s: bool((s.get("RemoteEnable") or [0, 0, 0])[2]),  # type: ignore[index]
+            is_on_fn=lambda s: remote_enable_slot(s, 2, bool, absent=False),
         ),
     ),
     # SuperCool — fridges. Read-only on LAN by firmware policy on K7000
@@ -326,12 +327,10 @@ class MieleLanBinarySensor(MieleLanEntity, BinarySensorEntity):
         if not self.coordinator.data:
             return None
         description = self.entity_description
-        try:
-            if description.data_is_on_fn is not None:
-                return description.data_is_on_fn(self.coordinator.data)
-            return description.is_on_fn(self.coordinator.data.state)
-        except Exception:  # noqa: BLE001
-            return None
+        data = self.coordinator.data
+        if description.data_is_on_fn is not None:
+            return self._miele_read(description.data_is_on_fn, data, ReadLog.ERROR)
+        return self._miele_read(description.is_on_fn, data.state, ReadLog.ERROR)
 
 
 class MieleLanDeviceContextBinarySensor(MieleLanEntity, BinarySensorEntity):
@@ -349,7 +348,8 @@ class MieleLanDeviceContextBinarySensor(MieleLanEntity, BinarySensorEntity):
     def is_on(self) -> bool | None:
         if not self.coordinator.data:
             return None
-        try:
-            return self.entity_description.is_on_fn(self.coordinator.data.device_context)
-        except Exception:  # noqa: BLE001
-            return None
+        return self._miele_read(
+            self.entity_description.is_on_fn,
+            self.coordinator.data.device_context,
+            ReadLog.ERROR_AND_INPUT,
+        )

@@ -57,11 +57,12 @@ from .const import (
     is_idle_state,
     notification_key,
     parse_minutes_field as _minutes,
+    remote_enable_slot,
 )
 from .coordinator import MieleLanCoordinator, MieleLanData, model_name
 from .dop2 import dos_container_field
 from .program_times import program_timestamps, stabilise
-from .entity import MieleLanEntity, add_entities_when_ready
+from .entity import MieleLanEntity, ReadLog, add_entities_when_ready
 from .program_names import program_id_table
 from .runtime import MieleLanConfigEntry
 
@@ -175,6 +176,12 @@ STANDBY_STATE_LABELS = {
 }
 SYNC_STATE_LABELS = {0: "unknown", 1: "synced", 2: "out_of_sync"}
 REMOTE_LABELS = {0: "disabled", 7: "enabled_but_not_possible", 15: "full"}
+
+
+def _remote_label(value: Any) -> str | None:
+    if not isinstance(value, int):
+        return None
+    return REMOTE_LABELS.get(value, "unknown")
 
 
 def _enum(state: dict[str, Any], key: str, labels: dict[int, str]) -> str | None:
@@ -584,10 +591,7 @@ SENSOR_TYPES: tuple[MieleLanSensorDef, ...] = (
             device_class=SensorDeviceClass.ENUM,
             options=[*sorted(set(REMOTE_LABELS.values())), "unknown"],
             required_state_key="RemoteEnable",
-            value_fn=lambda s: REMOTE_LABELS.get(
-                (s.get("RemoteEnable") or [None])[0],  # type: ignore[index]
-                "unknown",
-            ) if isinstance((s.get("RemoteEnable") or [None])[0], int) else None,
+            value_fn=lambda s: remote_enable_slot(s, 0, _remote_label, absent=None),
         ),
     ),
     MieleLanSensorDef(
@@ -1353,12 +1357,9 @@ class MieleLanSensor(MieleLanEntity, SensorEntity):
             return None
         description = self.entity_description
         data = self.coordinator.data
-        try:
-            if description.data_value_fn is not None:
-                return description.data_value_fn(data)
-            return description.value_fn(data.state)
-        except Exception:  # noqa: BLE001
-            return None
+        if description.data_value_fn is not None:
+            return self._miele_read(description.data_value_fn, data, ReadLog.ERROR)
+        return self._miele_read(description.value_fn, data.state, ReadLog.ERROR)
 
 
 class MieleLanProgramTimeSensor(MieleLanEntity, SensorEntity):
@@ -1502,10 +1503,9 @@ class MieleLanIdentSensor(MieleLanEntity, SensorEntity):
     def native_value(self) -> Any:
         if not self.coordinator.data:
             return None
-        try:
-            return self.entity_description.value_fn(self.coordinator.data.ident)
-        except Exception:  # noqa: BLE001
-            return None
+        return self._miele_read(
+            self.entity_description.value_fn, self.coordinator.data.ident, ReadLog.TYPE_ONLY
+        )
 
 
 class MieleLanWlanSensor(MieleLanEntity, SensorEntity):
@@ -1523,10 +1523,9 @@ class MieleLanWlanSensor(MieleLanEntity, SensorEntity):
     def native_value(self) -> Any:
         if not self.coordinator.data:
             return None
-        try:
-            return self.entity_description.value_fn(self.coordinator.data.wlan)
-        except Exception:  # noqa: BLE001
-            return None
+        return self._miele_read(
+            self.entity_description.value_fn, self.coordinator.data.wlan, ReadLog.TYPE_ONLY
+        )
 
 
 class MieleLanDop2Sensor(MieleLanEntity, SensorEntity):
@@ -1544,10 +1543,9 @@ class MieleLanDop2Sensor(MieleLanEntity, SensorEntity):
     def native_value(self) -> Any:
         if not self.coordinator.data:
             return None
-        try:
-            return self.entity_description.value_fn(self.coordinator.data.dop2)
-        except Exception:  # noqa: BLE001
-            return None
+        return self._miele_read(
+            self.entity_description.value_fn, self.coordinator.data.dop2, ReadLog.ERROR_AND_INPUT
+        )
 
 
 class MieleLanDeviceContextSensor(MieleLanEntity, SensorEntity):
@@ -1565,10 +1563,9 @@ class MieleLanDeviceContextSensor(MieleLanEntity, SensorEntity):
     def native_value(self) -> Any:
         if not self.coordinator.data:
             return None
-        try:
-            return self.entity_description.value_fn(self.coordinator.data.device_context)
-        except Exception:  # noqa: BLE001
-            return None
+        return self._miele_read(
+            self.entity_description.value_fn, self.coordinator.data.device_context, ReadLog.ERROR_AND_INPUT
+        )
 
 
 class MieleLanNotificationSensor(MieleLanEntity, SensorEntity):
