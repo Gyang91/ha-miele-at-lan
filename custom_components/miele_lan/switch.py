@@ -37,7 +37,7 @@ from .const import (
     wants_power_switch,
 )
 from .coordinator import MieleLanCoordinator
-from .entity import MieleLanEntity
+from .entity import MieleLanEntity, ReadLog
 from .runtime import MieleLanConfigEntry
 
 
@@ -115,10 +115,9 @@ class MieleLanSwitch(MieleLanEntity, SwitchEntity):
     def is_on(self) -> bool | None:
         if not self.coordinator.data:
             return None
-        try:
-            return self.entity_description.is_on_fn(self.coordinator.data.state)
-        except Exception:  # noqa: BLE001
-            return None
+        return self._miele_read(
+            self.entity_description.is_on_fn, self.coordinator.data.state, ReadLog.ERROR
+        )
 
     async def _switch(self, on: bool) -> None:
         description = self.entity_description
