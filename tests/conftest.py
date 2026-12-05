@@ -5,7 +5,6 @@ from functools import partial
 from pathlib import Path
 
 import pytest
-from homeassistant.helpers import frame
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -49,14 +48,6 @@ def remembered_key(entry_id: str) -> str:
 
 
 @pytest.fixture
-def report_usage_ignored(monkeypatch):
-    """MieleLanCoordinator leaves config_entry to DataUpdateCoordinator's
-    ContextVar fallback, which calls frame.report_usage. Outside a running HA
-    the frame helper is not set up and that call raises RuntimeError."""
-    monkeypatch.setattr(frame, "report_usage", lambda *args, **kwargs: None)
-
-
-@pytest.fixture
-def new_coordinator(tmp_path, report_usage_ignored):
+def new_coordinator(tmp_path):
     """`make_coordinator` bound to this test's tmp_path as HA config dir."""
     return partial(make_coordinator, tmp_path)

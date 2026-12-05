@@ -21,6 +21,7 @@ from custom_components.miele_lan.coordinator import (
     MieleLanData,
 )
 from custom_components.miele_lan.dop2 import parse_global_device_context
+from tests.support import fake_entry
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -121,7 +122,7 @@ def make_coordinator(tmp_path, monkeypatch, clock):
         client = SimpleNamespace(raw=raw, request=raw.request, wake=AsyncMock(return_value={}))
         coord = MieleLanCoordinator(
             HomeAssistant(str(tmp_path)),
-            SimpleNamespace(entry_id="test"),
+            fake_entry(),
             client,
             "000000000001",
         )

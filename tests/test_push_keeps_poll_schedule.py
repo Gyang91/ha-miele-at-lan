@@ -14,6 +14,7 @@ from homeassistant.helpers import frame
 from custom_components.miele_lan.const import MieleAppliance
 from custom_components.miele_lan.coordinator import MieleLanCoordinator
 from custom_components.miele_lan.push_listener import PushEvent
+from tests.support import fake_entry
 
 FAB = "000000000001"
 
@@ -30,7 +31,7 @@ async def test_push_updates_listeners_without_moving_the_poll(tmp_path, monkeypa
     monkeypatch.setattr(frame, "report_usage", lambda *args, **kwargs: None)
     hass = HomeAssistant(str(tmp_path))
     coord = MieleLanCoordinator(
-        hass, SimpleNamespace(entry_id="test"),
+        hass, fake_entry(),
         SimpleNamespace(route=FAB, host="192.0.2.1"), FAB,
     )
     coord._data.ident = {"device_type": int(MieleAppliance.TUMBLE_DRYER)}

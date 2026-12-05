@@ -27,7 +27,12 @@ from .const import (
 )
 from .coordinator import MieleLanCoordinator, MieleLanData
 from .dop2 import dos_container_field
-from .entity import MieleLanEntity, ReadLog, add_entities_when_ready
+from .entity import (
+    MieleLanEntity,
+    ReadLog,
+    add_entities_when_ready,
+    async_setup_appliance_entities,
+)
 from .runtime import MieleLanConfigEntry
 from .extended_state import hob_zone_count, parse_hob_extended_state
 
@@ -273,9 +278,8 @@ async def async_setup_entry(
     entry: MieleLanConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinators = entry.runtime_data.coordinators
-    entities = []
-    for coord in coordinators.values():
+    def _entities(coord: MieleLanCoordinator) -> list[BinarySensorEntity]:
+        entities: list[BinarySensorEntity] = []
         dt = coord.device_type
         door_zones = _present_door_zones(coord)
         zone_count = hob_zone_count(coord.data.state if coord.data else {})
@@ -295,7 +299,9 @@ async def async_setup_entry(
             add_entities_when_ready(
                 entry, coord, _device_context_binary_sensors, async_add_entities
             )
-    async_add_entities(entities)
+        return entities
+
+    async_setup_appliance_entities(hass, entry, async_add_entities, _entities)
 
 
 def _device_context_binary_sensors(
