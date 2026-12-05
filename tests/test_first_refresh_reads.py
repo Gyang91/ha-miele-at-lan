@@ -8,26 +8,16 @@ the next poll; their entities are added once their data arrives.
 from types import SimpleNamespace
 
 import pytest
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import frame
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from custom_components.miele_lan.const import MieleAppliance
 from custom_components.miele_lan.coordinator import MieleLanCoordinator
-
-
-class _Raw:
-    def __init__(self) -> None:
-        self.resources: list[str] = []
-
-    async def _request_bytes(self, method: str, resource: str, **kwargs):
-        self.resources.append(resource)
-        return 404, b""
+from tests.support import ScriptedTransport
 
 
 class _Client:
     def __init__(self) -> None:
-        self.raw = _Raw()
+        self.raw = ScriptedTransport((404, b""))
 
     async def get_state(self):
         # On (2): the fork skips 2/1585 while the appliance is off.
@@ -35,16 +25,9 @@ class _Client:
 
 
 @pytest.fixture
-def make_coordinator(tmp_path, monkeypatch):
-    monkeypatch.setattr(frame, "report_usage", lambda *args, **kwargs: None)
-
+def make_coordinator(new_coordinator, monkeypatch):
     def make(device_type: MieleAppliance) -> MieleLanCoordinator:
-        coord = MieleLanCoordinator(
-            HomeAssistant(str(tmp_path)),
-            SimpleNamespace(entry_id="test"),
-            _Client(),
-            "000000000001",
-        )
+        coord = new_coordinator(_Client())
         ident = {"device_type": int(device_type)}
 
         async def _ident():
