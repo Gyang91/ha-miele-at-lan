@@ -6,6 +6,8 @@
 - Programme (dishwasher, washing machine, washer-dryer, tumble dryer): the
   programmes the appliance lists in DOP2 2/1584, selected through 2/1577
   without starting anything (#61).
+- Drying step (tumble dryer): the steps the selected programme allows, from
+  DOP2 2/1574, set through 2/1577.
 """
 
 from __future__ import annotations
@@ -15,7 +17,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DISHWASHER_FAMILY, PROGRAM_SELECTABLE_STATUSES, RUN_ON_TIME_MINUTES
+from .const import (
+    DISHWASHER_FAMILY,
+    DRYING_STEP_BITS,
+    PROGRAM_SELECTABLE_STATUSES,
+    RUN_ON_TIME_MINUTES,
+)
 from .coordinator import MieleLanCoordinator
 from .entity import (
     MieleLanEntity,
@@ -44,6 +51,8 @@ async def async_setup_entry(
             entities.append(MieleLanFanRunOnSelect(coord))
         if coord.program_select_supported:
             add_entities_when_ready(entry, coord, _program_selects, async_add_entities)
+        if coord.dryer_options_supported:
+            add_entities_when_ready(entry, coord, _drying_step_selects, async_add_entities)
         return entities
 
     async_setup_appliance_entities(hass, entry, async_add_entities, _entities)
@@ -52,6 +61,11 @@ async def async_setup_entry(
 def _program_selects(coord: MieleLanCoordinator) -> list[SelectEntity]:
     """The programme select, once 2/1584 has been read (never woken for it)."""
     return [MieleLanProgramSelect(coord)] if coord.data.program_list else []
+
+
+def _drying_step_selects(coord: MieleLanCoordinator) -> list[SelectEntity]:
+    """The drying step select, once 2/1574 has been read (never woken for it)."""
+    return [MieleLanDryingStepSelect(coord)] if coord.data.dryer_options is not None else []
 
 
 def program_option(program_id: int) -> str:
@@ -136,3 +150,52 @@ class MieleLanProgramSelect(MieleLanEntity, SelectEntity):
             )
         await self.coordinator.client.select_program(self._ids_by_option[option])
         await self.coordinator.async_request_refresh()
+
+
+def drying_step_option(bit: int) -> str:
+    """The option for a drying step bit: its name, or the bare bit value."""
+    return DRYING_STEP_BITS.get(bit, str(bit))
+
+
+class MieleLanDryingStepSelect(MieleLanEntity, SelectEntity):
+    """Drying step of a dryer's selected programme.
+
+    Options are the steps DOP2 2/1574 says the programme allows, driest
+    first; the current option is the step the dryer uses, which an extra
+    such as DryCare 40 can change from the one chosen. Unavailable while
+    the dryer reports no options (off, or a programme without steps).
+    """
+
+    entity_description = SelectEntityDescription(
+        key="drying_step",
+        translation_key="drying_step",
+    )
+
+    def __init__(self, coordinator: MieleLanCoordinator) -> None:
+        super().__init__(coordinator, "drying_step")
+
+    def _bits(self) -> list[int]:
+        options = self.coordinator.data.dryer_options
+        mask = options.drying_steps if options else 0
+        return [1 << i for i in reversed(range(16)) if mask & (1 << i)]
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(self._bits())
+
+    @property
+    def options(self) -> list[str]:
+        return [drying_step_option(bit) for bit in self._bits()]
+
+    @property
+    def current_option(self) -> str | None:
+        options = self.coordinator.data.dryer_options
+        if options is None or options.drying_step is None:
+            return None
+        return drying_step_option(options.drying_step)
+
+    async def async_select_option(self, option: str) -> None:
+        check_laundry_selection_status(self.coordinator)
+        bit = next(b for b in self._bits() if drying_step_option(b) == option)
+        await self.coordinator.client.set_dryer_option(drying_step=bit)
+        await self.coordinator.async_refresh_after_laundry_write()
