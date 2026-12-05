@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from asyncmiele.exceptions.network import (  # noqa: E402
+from custom_components.miele_lan.transport import (  # noqa: E402
     NetworkConnectionError,
     NetworkTimeoutError,
     ResponseError,

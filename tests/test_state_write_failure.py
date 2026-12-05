@@ -19,7 +19,7 @@ class _QueuedRawClient:
         self._answers = list(answers)
         self.calls = []
 
-    async def _request_bytes(self, method, resource, body=None, allowed_status=None):
+    async def request(self, method, resource, body=None, allowed_status=None):
         self.calls.append((method, resource, body))
         return self._answers.pop(0)
 

@@ -20,7 +20,6 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
 
-from asyncmiele.exceptions.network import NetworkConnectionError, NetworkTimeoutError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import update_coordinator
@@ -62,6 +61,7 @@ from .enrollment import EnrolledDevice
 from .polling import POLL_FALLBACK_INTERVAL, PUSH_STALE_AFTER, decide_poll_interval
 from .push_listener import PushEvent
 from .state_debug_log import render_state_for_log
+from .transport import NetworkConnectionError, NetworkTimeoutError
 
 _LOGGER = logging.getLogger(__name__)
 

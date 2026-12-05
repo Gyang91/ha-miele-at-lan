@@ -20,14 +20,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from asyncmiele import MieleClient  # noqa: E402
-from asyncmiele.exceptions.network import (  # noqa: E402
-    NetworkConnectionError,
-    ResponseError,
-)
 from homeassistant.exceptions import HomeAssistantError  # noqa: E402
 
-from custom_components.miele_lan.api import MieleLanClient, _install_patches  # noqa: E402
+from custom_components.miele_lan.api import MieleLanClient  # noqa: E402
 from custom_components.miele_lan.const import (  # noqa: E402
     LAUNDRY_FAMILY,
     TWINDOS_FAMILY,
@@ -35,6 +30,11 @@ from custom_components.miele_lan.const import (  # noqa: E402
 )
 from custom_components.miele_lan.dop2 import dos_container_field  # noqa: E402
 from custom_components.miele_lan.runtime import MieleLanRuntimeData  # noqa: E402
+from custom_components.miele_lan.transport import (  # noqa: E402
+    MieleTransport,
+    NetworkConnectionError,
+    ResponseError,
+)
 
 GROUP_ID = "00" * 8
 GROUP_KEY = "11" * 64
@@ -79,9 +79,8 @@ class _Session:
         return _Request(self)
 
 
-def _raw_client(session: _Session) -> MieleClient:
-    _install_patches()
-    client = MieleClient.from_hex("192.0.2.1", GROUP_ID, GROUP_KEY)
+def _raw_client(session: _Session) -> MieleTransport:
+    client = MieleTransport.from_hex("192.0.2.1", GROUP_ID, GROUP_KEY, timeout=5.0)
     client._get_session = AsyncMock(return_value=session)  # type: ignore[method-assign]
     return client
 
@@ -98,7 +97,7 @@ def _raw_client(session: _Session) -> MieleClient:
 def test_any_aiohttp_error_becomes_network_connection_error(exc: Exception) -> None:
     client = _raw_client(_Session(exc=exc))
     with pytest.raises(NetworkConnectionError) as info:
-        asyncio.run(client._request_bytes("GET", "/Devices/x/State"))
+        asyncio.run(client.request("GET", "/Devices/x/State"))
     assert type(exc).__name__ in str(info.value)
 
 
@@ -116,7 +115,7 @@ def test_requests_to_one_appliance_run_one_at_a_time() -> None:
     client = _raw_client(session)
 
     async def burst() -> None:
-        await asyncio.gather(*(client._request_bytes("GET", f"/r{i}") for i in range(5)))
+        await asyncio.gather(*(client.request("GET", f"/r{i}") for i in range(5)))
 
     asyncio.run(burst())
     assert session.max_active == 1
@@ -127,7 +126,7 @@ def test_different_appliances_are_not_serialised_against_each_other() -> None:
     a, b = _raw_client(session), _raw_client(session)
 
     async def both() -> None:
-        await asyncio.gather(a._request_bytes("GET", "/a"), b._request_bytes("GET", "/b"))
+        await asyncio.gather(a.request("GET", "/a"), b.request("GET", "/b"))
 
     asyncio.run(both())
     assert session.max_active == 2
@@ -138,7 +137,7 @@ class _StatusRaw:
     def __init__(self, status: int) -> None:
         self.status = status
 
-    async def _request_bytes(self, *args, **kwargs):
+    async def request(self, *args, **kwargs):
         raise ResponseError(self.status, "stub")
 
 
