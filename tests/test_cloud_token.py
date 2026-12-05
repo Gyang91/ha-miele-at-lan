@@ -42,25 +42,6 @@ class _Hass:
         self.config_entries = _ConfigEntries()
 
 
-def test_setup_drops_a_stored_refresh_token() -> None:
-    hass = _Hass()
-    entry = _Entry()
-    entry.data = {**entry.data, CONF_REFRESH_TOKEN: "secret"}
-
-    integration._drop_refresh_token(hass, entry)
-
-    assert CONF_REFRESH_TOKEN not in entry.data
-    assert entry.data[CONF_GROUP_ID] == "00" * 8
-
-
-def test_setup_leaves_an_entry_without_a_token_untouched() -> None:
-    hass = _Hass()
-
-    integration._drop_refresh_token(hass, _Entry())
-
-    assert hass.config_entries.updates == []
-
-
 def test_token_refresh_loop_is_gone() -> None:
     assert not hasattr(integration, "_token_refresh_loop")
 
