@@ -263,6 +263,7 @@ class MielePushListener:
         self._service_infos: list[ServiceInfo] = []
         self._runner: web.AppRunner | None = None
         self._sub_slots: dict[str, int] = {}
+        self._peer_connections: dict[str, set[asyncio.BaseTransport]] = {}
         self._hostname = synthetic_mac_hostname(our_fab)
         # Stage 1 of checking push signatures: counted, never enforced.
         # Shown in the diagnostics download.
@@ -349,8 +350,21 @@ class MielePushListener:
                 self._group_id, self._device_type,
             )
 
+    @web.middleware
+    async def _log_request(self, request: web.Request, handler: Any) -> web.StreamResponse:
+        peer = request.remote or "?"
+        conns = self._peer_connections.setdefault(peer, set())
+        conns.difference_update([t for t in conns if t.is_closing()])
+        if request.transport is not None:
+            conns.add(request.transport)
+        _LOGGER.debug(
+            "listener: %s %s from %s (open connections from it: %d)",
+            request.method, request.path, peer, len(conns),
+        )
+        return await handler(request)
+
     async def _start_http(self) -> None:
-        app = web.Application()
+        app = web.Application(middlewares=[self._log_request])
         app["push"] = self
         # Subscription-create POSTs from peers (they want us to push our state to them)
         app.router.add_post("/Subscriptions", _handle_subscription_create)
@@ -576,6 +590,9 @@ async def _handle_subscription_create(request: web.Request) -> web.Response:
     if slot is None:
         slot = len(listener._sub_slots) + 1
         listener._sub_slots[resource] = slot
+    _LOGGER.debug(
+        "listener: %s subscribes to our %s, slot %d", request.remote, resource, slot
+    )
     host = headers.get("Host", "")
     return web.Response(
         status=201,
