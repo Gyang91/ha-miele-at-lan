@@ -49,7 +49,7 @@ class _Raw:
         self.delete_error = delete_error
         self.calls: list[tuple[str, str]] = []
 
-    async def _request_bytes(self, method, resource, **_kwargs):
+    async def request(self, method, resource, **_kwargs):
         self.calls.append((method, resource))
         if method == "PUT":
             if self.put:
@@ -123,6 +123,9 @@ def test_walk_with_max_misses_ends_after_that_many_empty_slots() -> None:
 class _Client:
     def __init__(self, raw: _Raw) -> None:
         self.raw = raw
+
+    async def request(self, *args, **kwargs):
+        return await self.raw.request(*args, **kwargs)
 
     async def __aenter__(self):
         return self

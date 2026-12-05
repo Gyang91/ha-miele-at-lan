@@ -99,7 +99,7 @@ class _Raw:
         self.answers = list(answers)
         self.calls = 0
 
-    async def _request_bytes(self, method: str, resource: str, **kwargs):
+    async def request(self, method: str, resource: str, **kwargs):
         self.calls += 1
         return self.answers.pop(0)
 
@@ -117,7 +117,8 @@ def make_coordinator(tmp_path, monkeypatch, clock):
     monkeypatch.setattr(frame, "report_usage", lambda *args, **kwargs: None)
 
     def make(device_type: MieleAppliance, answers: list[tuple[int, bytes]]):
-        client = SimpleNamespace(raw=_Raw(answers), wake=AsyncMock(return_value={}))
+        raw = _Raw(answers)
+        client = SimpleNamespace(raw=raw, request=raw.request, wake=AsyncMock(return_value={}))
         coord = MieleLanCoordinator(
             HomeAssistant(str(tmp_path)),
             SimpleNamespace(entry_id="test"),

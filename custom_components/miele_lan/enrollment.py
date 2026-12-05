@@ -267,7 +267,7 @@ async def enroll_device(
             # 2. SuperVision peer entry — Show=true, Signal=true.
             sv_body = json.dumps({"Show": True, "Signal": True}).encode("utf-8")
             try:
-                status, raw = await client.raw._request_bytes(
+                status, raw = await client.request(
                     "PUT",
                     f"/Devices/{fab}/SuperVision/{ha_fab}",
                     body=sv_body,
@@ -359,7 +359,7 @@ async def _list_subscription_slots(client: Any) -> list[int] | None:
     number to its entry, e.g. `{"1": {...}, "2": {...}}`, or `{}` when empty.
     """
     try:
-        status, body = await client.raw._request_bytes(
+        status, body = await client.request(
             "GET", "/Subscriptions/", allowed_status=(200,),
         )
         listing = json.loads(body.decode("utf-8", errors="replace").strip() or "{}")
@@ -425,7 +425,7 @@ async def cleanup_stale_subscriptions(
         ) as c:
             if remove_ours or only_ours:
                 try:
-                    await c.raw._request_bytes(
+                    await c.request(
                         "PUT", f"/Devices/{fab}/SuperVision/{our_ha_fab}",
                         body=json.dumps({"Show": False, "Signal": False}).encode(),
                         allowed_status=(200, 201, 202, 204, 400, 404),
@@ -443,7 +443,7 @@ async def cleanup_stale_subscriptions(
             # consecutive 404s to bound the scan.
             listed = await _list_subscription_slots(c)
             deleted = await delete_subscriptions(
-                c.raw, fab, stale, max_misses=16, slots=listed
+                c, fab, stale, max_misses=16, slots=listed
             )
             _LOGGER.debug(
                 "[%s] subscription slots found %s: %d, %d with our "
@@ -482,7 +482,7 @@ TRANSPORT_ERRORS = (NetworkConnectionError, NetworkTimeoutError)
 
 
 async def delete_subscriptions(
-    raw: Any,
+    client: MieleLanClient,
     fab: str,
     should_delete: Callable[[str], bool],
     *,
@@ -501,7 +501,7 @@ async def delete_subscriptions(
     misses = 0
     for n in slots if slots is not None else range(1, SUBSCRIPTION_SLOTS + 1):
         try:
-            st, body = await raw._request_bytes(
+            st, body = await client.request(
                 "GET", f"/Subscriptions/{n}/",
                 allowed_status=(200, 404),
             )
@@ -518,7 +518,7 @@ async def delete_subscriptions(
         if not should_delete(body.decode("utf-8", errors="replace")):
             continue
         try:
-            await raw._request_bytes(
+            await client.request(
                 "DELETE", f"/Subscriptions/{n}/",
                 allowed_status=(200, 204, 404),
             )

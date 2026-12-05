@@ -43,7 +43,7 @@ class _StubRaw:
         self._statuses = list(statuses)
         self.calls = 0
 
-    async def _request_bytes(self, method: str, resource: str, **kwargs: Any):
+    async def request(self, method: str, resource: str, **kwargs: Any):
         self.calls += 1
         status = self._statuses.pop(0)
         if status == 200:
@@ -52,7 +52,7 @@ class _StubRaw:
 
 
 class _BoomRaw(_StubRaw):
-    async def _request_bytes(self, method: str, resource: str, **kwargs: Any):
+    async def request(self, method: str, resource: str, **kwargs: Any):
         self.calls += 1
         raise TimeoutError()
 
@@ -61,6 +61,9 @@ class _StubClient:
     def __init__(self, statuses: list[int]) -> None:
         self.raw = _StubRaw(statuses)
         self.wake = AsyncMock(return_value={})
+
+    async def request(self, *args, **kwargs):
+        return await self.raw.request(*args, **kwargs)
 
     def set_statuses(self, statuses: list[int]) -> None:
         self.raw._statuses = list(statuses)
