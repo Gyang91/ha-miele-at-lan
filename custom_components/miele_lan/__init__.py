@@ -376,8 +376,9 @@ async def _async_setup_cloud(
             await listener.start()
         except OSError as err:
             _LOGGER.error(
-                "could not bind push listener on port %d: %s "
-                "(reconfigure the entry with a different ha_port)",
+                "could not bind push listener on port %d: %s. Another "
+                "program on this host is using the port: free it, or "
+                "switch off 'Push updates' under Configure",
                 ha_port, err,
             )
             await runtime.async_close()
