@@ -41,18 +41,23 @@ class MieleLanRuntimeData:
         Used by every setup failure path and by unload: a half-started
         listener still holds an mDNS registration and a bound port, and
         leaving it alive makes the next setup attempt fail (issue #2).
+        Each part is forgotten once released, so a second call releases
+        nothing twice.
         """
-        if self.recovery is not None:
+        recovery, self.recovery = self.recovery, None
+        if recovery is not None:
             try:
-                await self.recovery.async_stop()
+                await recovery.async_stop()
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("recovery watcher stop failed (ignored): %s", err)
-        if self.listener is not None:
+        listener, self.listener = self.listener, None
+        if listener is not None:
             try:
-                await self.listener.stop()
+                await listener.stop()
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("listener stop failed (ignored): %s", err)
-        for client in self.clients:
+        clients, self.clients = self.clients, []
+        for client in clients:
             try:
                 await client.__aexit__(None, None, None)
             except Exception as err:  # noqa: BLE001

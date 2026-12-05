@@ -159,6 +159,24 @@ def _push_unmatched_fab_action(
 
 
 async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
+    """Run the cloud setup, and release what it started if it does not finish.
+
+    A failure or a cancellation part-way (Home Assistant stopping during
+    setup) would otherwise leak a half-started listener, which keeps its mDNS
+    registration and bound port, and HA's retry then trips over them
+    (issue #2). Closing twice is harmless (MieleLanRuntimeData.async_close).
+    """
+    runtime = entry.runtime_data = MieleLanRuntimeData()
+    try:
+        return await _async_setup_cloud(hass, entry, runtime)
+    except BaseException:
+        await runtime.async_close()
+        raise
+
+
+async def _async_setup_cloud(
+    hass: HomeAssistant, entry: MieleLanConfigEntry, runtime: MieleLanRuntimeData
+) -> bool:
     """Cloud-pair path: household key already extracted, enrol every device,
     start the push listener, spawn one coordinator per device."""
     group_id: str = entry.data[CONF_GROUP_ID]
@@ -184,8 +202,6 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
     ha_lan_ip, advertise_is_configured = resolve_advertise_ip(
         configured=entry.options.get(CONF_ADVERTISE_ADDRESS), detected=detected_ip,
     )
-
-    runtime = MieleLanRuntimeData()
 
     # Grab HA's shared zeroconf so we don't create competing instances.
     shared_zc = await ha_zeroconf.async_get_async_instance(hass)
@@ -528,7 +544,6 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
 
     # Released by Home Assistant itself when the entry unloads.
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
-    entry.runtime_data = runtime
     # Entities gated on ident fields (hood fan, hood filters, extractor speed)
     # are created once below and won't reappear until a reload — give a
     # transient first-refresh /Ident failure a bounded chance to heal first.
