@@ -67,6 +67,11 @@ WASHERS = (
     MieleAppliance.WASHING_MACHINE_PROFESSIONAL,
     MieleAppliance.WASHER_DRYER,
 )
+WASHER_TYPES = (
+    MieleAppliance.WASHING_MACHINE,
+    MieleAppliance.WASHING_MACHINE_SEMI_PROFESSIONAL,
+    MieleAppliance.WASHING_MACHINE_PROFESSIONAL,
+)
 DRYER_TYPES = (
     MieleAppliance.TUMBLE_DRYER,
     MieleAppliance.TUMBLE_DRYER_SEMI_PROFESSIONAL,
@@ -220,8 +225,11 @@ def late_data(device_type: MieleAppliance, protocol_version: int) -> dict[str, A
         data["device_context"] = parse_global_device_context(fixture_bytes("g7655_dop2_1585.hex"))
         data["notifications"] = Notifications(info_ids=(170,))
     elif device_type in DRYER_TYPES:
-        data["device_context"] = parse_global_device_context(fixture_bytes("ek037_tumble_dryer_dop2_1585.hex"))
-    elif device_type in LAUNDRY_FAMILY:
+        data["device_context"] = parse_global_device_context(fixture_bytes("tel785wp_dop2_1585.hex"))
+    elif device_type in WASHER_TYPES:
+        data["device_context"] = parse_global_device_context(fixture_bytes("wej885_dop2_1585.hex"))
+    elif device_type is MieleAppliance.WASHER_DRYER:
+        # The WTW870 is a washer-dryer, so its capture only fits that type.
         data["device_context"] = parse_global_device_context(fixture_bytes("wtw870_dop2_1585.hex"))
     if "device_context" in data:
         data["door_state"] = data["device_context"].get("door_state")
