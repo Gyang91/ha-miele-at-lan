@@ -18,12 +18,10 @@ from __future__ import annotations
 
 import asyncio
 import binascii
-import contextlib
 import json
 import logging
 import re
 import struct
-from collections.abc import Iterator
 from typing import Any
 
 import aiohttp
@@ -607,23 +605,6 @@ def _request_lock(client: MieleClient) -> asyncio.Lock:
     return lock
 
 
-@contextlib.contextmanager
-def _command_transport_errors() -> Iterator[None]:
-    """Turn transport failures of a user command into readable errors.
-
-    HTTP status handling stays with each command, since what a status means
-    differs per endpoint.
-    """
-    try:
-        yield
-    except NetworkTimeoutError as exc:
-        raise HomeAssistantError(
-            "The appliance did not respond to the command (timeout)."
-        ) from exc
-    except NetworkConnectionError as exc:
-        raise HomeAssistantError("Could not connect to the appliance.") from exc
-
-
 def _install_patches() -> None:
     """Monkey-patch asyncmiele's MieleClient with our PUT-signing fix.
 
@@ -750,27 +731,50 @@ class MieleLanClient:
 
     # --- writes --------------------------------------------------------------
 
+    async def _send(
+        self,
+        method: str,
+        resource: str,
+        *,
+        body: bytes | dict[str, Any] | None = None,
+        allowed_status: tuple[int, ...],
+    ) -> tuple[int, bytes]:
+        """One request of a command, with network failures as readable errors.
+
+        A ResponseError passes through: what a status means differs per
+        command, so each caller maps its own.
+        """
+        try:
+            return await self._client._request_bytes(
+                method, resource, body=body, allowed_status=allowed_status
+            )
+        except NetworkTimeoutError as exc:
+            raise HomeAssistantError(
+                "The appliance did not respond to the command (timeout)."
+            ) from exc
+        except NetworkConnectionError as exc:
+            raise HomeAssistantError("Could not connect to the appliance.") from exc
+
     async def _put_state(self, body: dict[str, Any]) -> dict[str, Any]:
         """PUT /State and parse the (list-wrapped) response.
 
         The device rejects no-op writes (writing the current value) with HTTP 400.
         We treat that as success — the caller's intent is satisfied.
         """
-        with _command_transport_errors():
-            try:
-                status, raw = await self._client._request_bytes(
-                    "PUT",
-                    f"/Devices/{self._route}/State",
-                    body=body,
-                    allowed_status=(200, 204),
-                )
-            except ResponseError as exc:
-                if exc.status_code == 400:
-                    _LOGGER.debug("/State write %r returned 400 (likely no-op)", body)
-                    return {}
-                raise HomeAssistantError(
-                    f"The appliance refused this command (HTTP {exc.status_code})."
-                ) from exc
+        try:
+            status, raw = await self._send(
+                "PUT",
+                f"/Devices/{self._route}/State",
+                body=body,
+                allowed_status=(200, 204),
+            )
+        except ResponseError as exc:
+            if exc.status_code == 400:
+                _LOGGER.debug("/State write %r returned 400 (likely no-op)", body)
+                return {}
+            raise HomeAssistantError(
+                f"The appliance refused this command (HTTP {exc.status_code})."
+            ) from exc
         if status == 204 or not raw:
             return {}
         _raise_on_failure(raw)
@@ -825,18 +829,17 @@ class MieleLanClient:
             reason = check_process_action_precondition(precondition_state, action, device_type)
             if reason:
                 raise HomeAssistantError(reason)
-        with _command_transport_errors():
-            try:
-                _, raw = await self._client._request_bytes(
-                    "PUT",
-                    f"/Devices/{self._route}/State",
-                    body={"ProcessAction": action},
-                    allowed_status=(200, 204),
-                )
-            except ResponseError as exc:
-                raise HomeAssistantError(
-                    f"The appliance refused this command (HTTP {exc.status_code})."
-                ) from exc
+        try:
+            _, raw = await self._send(
+                "PUT",
+                f"/Devices/{self._route}/State",
+                body={"ProcessAction": action},
+                allowed_status=(200, 204),
+            )
+        except ResponseError as exc:
+            raise HomeAssistantError(
+                f"The appliance refused this command (HTTP {exc.status_code})."
+            ) from exc
         _raise_on_failure(raw)
 
     async def start_process(
@@ -911,37 +914,34 @@ class MieleLanClient:
         command out in its current state, or, with error code
         DOP2_ERROR_TEMPERATURE_OUT_OF_RANGE, that a value is out of range.
         """
-        with _command_transport_errors():
-            try:
-                await self._client._request_bytes(
-                    "PUT", resource, body=payload, allowed_status=(200, 204)
-                )
-            except ResponseError as exc:
-                status = exc.status_code
-                if status == 404:
+        try:
+            await self._send("PUT", resource, body=payload, allowed_status=(200, 204))
+        except ResponseError as exc:
+            status = exc.status_code
+            if status == 404:
+                raise HomeAssistantError(
+                    "This appliance's firmware does not accept remote commands "
+                    "over the local API (DOP2 writes are blocked on this hardware/firmware)."
+                ) from exc
+            if status == 403:
+                raise HomeAssistantError(
+                    "Remote control was refused. Enable 'Remote control' / "
+                    "'Mobile controllable' in the appliance's settings menu and try again."
+                ) from exc
+            if status == 500:
+                if getattr(exc, "error_code", None) == DOP2_ERROR_TEMPERATURE_OUT_OF_RANGE:
                     raise HomeAssistantError(
-                        "This appliance's firmware does not accept remote commands "
-                        "over the local API (DOP2 writes are blocked on this hardware/firmware)."
-                    ) from exc
-                if status == 403:
-                    raise HomeAssistantError(
-                        "Remote control was refused. Enable 'Remote control' / "
-                        "'Mobile controllable' in the appliance's settings menu and try again."
-                    ) from exc
-                if status == 500:
-                    if getattr(exc, "error_code", None) == DOP2_ERROR_TEMPERATURE_OUT_OF_RANGE:
-                        raise HomeAssistantError(
-                            "The appliance rejected the temperature: it is outside "
-                            "the range the selected programme allows."
-                        ) from exc
-                    raise HomeAssistantError(
-                        "The appliance rejected the command (HTTP 500). This can happen "
-                        "if it isn't in a state that accepts it right now, or if this "
-                        "model doesn't support this command over the local API."
+                        "The appliance rejected the temperature: it is outside "
+                        "the range the selected programme allows."
                     ) from exc
                 raise HomeAssistantError(
-                    f"Remote command failed (HTTP {status})."
+                    "The appliance rejected the command (HTTP 500). This can happen "
+                    "if it isn't in a state that accepts it right now, or if this "
+                    "model doesn't support this command over the local API."
                 ) from exc
+            raise HomeAssistantError(
+                f"Remote command failed (HTTP {status})."
+            ) from exc
 
     async def set_target_temperature(self, program_id: int, celsius: int) -> None:
         """Set the target temperature of an oven's selected or running programme.
@@ -1103,26 +1103,25 @@ class MieleLanClient:
         current fan level shouldn't surface as an error, so treat it as
         success with an empty body.
         """
-        with _command_transport_errors():
-            try:
-                _, raw = await self._client._request_bytes(
-                    "POST",
-                    f"/Devices/{self._route}/DOP/",
-                    body={"Request": request},
-                    allowed_status=(200, 204),
+        try:
+            _, raw = await self._send(
+                "POST",
+                f"/Devices/{self._route}/DOP/",
+                body={"Request": request},
+                allowed_status=(200, 204),
+            )
+            if raw:
+                _LOGGER.debug(
+                    "%s: Dop1 %r answered %s", what, request, dop1_response_hex(raw)
                 )
-                if raw:
-                    _LOGGER.debug(
-                        "%s: Dop1 %r answered %s", what, request, dop1_response_hex(raw)
-                    )
-                return raw or b""
-            except ResponseError as exc:
-                if exc.status_code == 400:
-                    _LOGGER.debug("%s: Dop1 %r returned 400 (likely no-op)", what, request)
-                    return b""
-                raise HomeAssistantError(
-                    f"{what} failed (HTTP {exc.status_code})."
-                ) from exc
+            return raw or b""
+        except ResponseError as exc:
+            if exc.status_code == 400:
+                _LOGGER.debug("%s: Dop1 %r returned 400 (likely no-op)", what, request)
+                return b""
+            raise HomeAssistantError(
+                f"{what} failed (HTTP {exc.status_code})."
+            ) from exc
 
     async def set_fan_level(self, level: int) -> None:
         """Set the hood's ventilation level (0 = off, 1-3, 4 = boost, 5 = boost 2).
