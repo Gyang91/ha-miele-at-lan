@@ -13,7 +13,7 @@ from custom_components.miele_lan import binary_sensor as binary_sensor_mod
 from custom_components.miele_lan import sensor as sensor_mod
 from custom_components.miele_lan.const import MieleAppliance
 from custom_components.miele_lan.dop2 import parse_global_device_context
-from tests.support import fixture_bytes
+from tests.support import fake_entry, fixture_bytes, run_unloads
 
 FAB = "000000000001"
 DRYER_TYPES = (
@@ -32,7 +32,7 @@ def setup(new_coordinator):
     async def run(device_type: MieleAppliance, device_context: dict | None = None):
         client = SimpleNamespace(wake=AsyncMock(return_value={}), route=FAB)
         unloads = []
-        entry = SimpleNamespace(entry_id="e", async_on_unload=unloads.append)
+        entry = fake_entry("e", unloads)
         coord = new_coordinator(
             client, FAB,
             entry=entry,
@@ -50,8 +50,7 @@ def setup(new_coordinator):
 
     yield run
     for coord, unloads in created:
-        for unsub in unloads:
-            unsub()
+        run_unloads(unloads)
         coord._async_unsub_refresh()
 
 

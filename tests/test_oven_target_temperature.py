@@ -22,6 +22,7 @@ from custom_components.miele_lan.api import (
 )
 from custom_components.miele_lan.const import MieleAppliance
 from custom_components.miele_lan.number import MieleLanTargetTemperatureNumber
+from custom_components.miele_lan.runtime import MieleLanRuntimeData
 from tests.support import ScriptedTransport, attach_wire
 
 FAB = "000000000000"
@@ -248,7 +249,8 @@ def test_only_ovens_that_heat_to_a_temperature_get_the_number() -> None:
             hass,
             SimpleNamespace(
                 entry_id="entry1",
-                runtime_data=SimpleNamespace(coordinators=coordinators),
+                runtime_data=MieleLanRuntimeData(coordinators=coordinators),
+                async_on_unload=lambda unsub: None,
             ),
             lambda entities: added.extend(entities)
         )

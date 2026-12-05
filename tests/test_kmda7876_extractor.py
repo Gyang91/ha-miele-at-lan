@@ -13,6 +13,7 @@ from custom_components.miele_lan.const import DOMAIN, MieleAppliance
 from custom_components.miele_lan.coordinator import MieleLanCoordinator, MieleLanData
 from custom_components.miele_lan.runtime import MieleLanRuntimeData
 from custom_components.miele_lan.extended_state import parse_kmda7876_extractor_speed
+from tests.support import fake_entry
 
 SAMPLES = json.loads(
     (Path(__file__).parent / "fixtures/kmda7876_extractor.json").read_text()
@@ -43,7 +44,7 @@ def make_coordinator(tmp_path, monkeypatch):
     def make(model="KMDA7876", device_type=MieleAppliance.HOB_INDUCTION):
         hass = HomeAssistant(str(tmp_path))
         coord = MieleLanCoordinator(
-            hass, SimpleNamespace(entry_id="test"),
+            hass, fake_entry(),
             SimpleNamespace(route="test-hob", host="192.0.2.1"), "test-hob",
         )
         coord._data = MieleLanData(

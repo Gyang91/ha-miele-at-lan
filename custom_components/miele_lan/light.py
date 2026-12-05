@@ -28,7 +28,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import LIGHTABLE_FAMILY
 from .coordinator import MieleLanCoordinator
-from .entity import MieleLanEntity
+from .entity import MieleLanEntity, async_setup_appliance_entities
 from .runtime import MieleLanConfigEntry
 from .extended_state import (
     DOP1_HOOD_MAX_DIM_VALUE,
@@ -44,12 +44,12 @@ async def async_setup_entry(
     entry: MieleLanConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinators = entry.runtime_data.coordinators
-    entities: list[Any] = []
-    for coord in coordinators.values():
+    def _entities(coord: MieleLanCoordinator) -> list[MieleLanLight]:
         if coord.device_type in LIGHTABLE_FAMILY and "Light" in coord.data.state:
-            entities.append(MieleLanLight(coord))
-    async_add_entities(entities)
+            return [MieleLanLight(coord)]
+        return []
+
+    async_setup_appliance_entities(hass, entry, async_add_entities, _entities)
 
 
 class MieleLanLight(MieleLanEntity, LightEntity):

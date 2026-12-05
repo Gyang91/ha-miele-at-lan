@@ -14,6 +14,7 @@ from custom_components.miele_lan.api import MieleLanClient
 from custom_components.miele_lan.const import DOMAIN, MieleAppliance
 from custom_components.miele_lan.coordinator import MieleLanCoordinator, MieleLanData
 from custom_components.miele_lan.entity import MieleLanEntity
+from tests.support import fake_entry
 
 GROUP_ID = "00" * 8
 GROUP_KEY = "11" * 64
@@ -31,7 +32,7 @@ def new_coordinator(tmp_path, monkeypatch):
 
     def make(client: MieleLanClient, fab: str, *, ident: dict) -> MieleLanCoordinator:
         coord = MieleLanCoordinator(
-            HomeAssistant(str(tmp_path)), SimpleNamespace(entry_id="test"), client, fab
+            HomeAssistant(str(tmp_path)), fake_entry(), client, fab
         )
         coord._data = MieleLanData(ident=ident, state={})
         coord.data = coord._data

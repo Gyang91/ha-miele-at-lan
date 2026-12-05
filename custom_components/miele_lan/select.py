@@ -7,7 +7,6 @@ over Dop1 (see const.py); the appliance offers exactly the discrete values in
 
 from __future__ import annotations
 
-from typing import Any
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.core import HomeAssistant
@@ -15,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import RUN_ON_TIME_MINUTES
 from .coordinator import MieleLanCoordinator
-from .entity import MieleLanEntity
+from .entity import MieleLanEntity, async_setup_appliance_entities
 from .runtime import MieleLanConfigEntry
 
 # "off" plus one option per nonzero run-on time, e.g. "5_min", "15_min".
@@ -29,12 +28,13 @@ async def async_setup_entry(
     entry: MieleLanConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinators = entry.runtime_data.coordinators
-    entities: list[Any] = []
-    for coord in coordinators.values():
+    def _entities(coord: MieleLanCoordinator) -> list[SelectEntity]:
+        entities: list[SelectEntity] = []
         if coord.hood_dop1_supported:
             entities.append(MieleLanFanRunOnSelect(coord))
-    async_add_entities(entities)
+        return entities
+
+    async_setup_appliance_entities(hass, entry, async_add_entities, _entities)
 
 
 class MieleLanFanRunOnSelect(MieleLanEntity, SelectEntity):

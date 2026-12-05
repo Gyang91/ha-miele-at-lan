@@ -15,6 +15,7 @@ from custom_components.miele_lan import fan
 from custom_components.miele_lan.const import MieleAppliance
 from custom_components.miele_lan.coordinator import MieleLanCoordinator, MieleLanData
 from custom_components.miele_lan.runtime import MieleLanRuntimeData
+from tests.support import fake_entry
 
 
 @pytest.fixture
@@ -27,7 +28,7 @@ def make_coordinator(tmp_path, monkeypatch):
     def make(ident: dict | None = None):
         hass = HomeAssistant(str(tmp_path))
         coord = MieleLanCoordinator(
-            hass, SimpleNamespace(entry_id="test"),
+            hass, fake_entry(),
             SimpleNamespace(route="test-hood", host="192.0.2.1"), "test-hood",
         )
         coord._data = MieleLanData(
@@ -42,10 +43,9 @@ def make_coordinator(tmp_path, monkeypatch):
 
 def _entry(coord):
     """A loaded config entry whose runtime data holds `coord`."""
-    return SimpleNamespace(
-        entry_id="test",
-        runtime_data=MieleLanRuntimeData(coordinators={coord.fab: coord}),
-    )
+    entry = fake_entry()
+    entry.runtime_data = MieleLanRuntimeData(coordinators={coord.fab: coord})
+    return entry
 
 
 @pytest.mark.asyncio
