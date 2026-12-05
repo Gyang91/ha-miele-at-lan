@@ -14,6 +14,8 @@ Scenarios:
     /State that carries the fields of its family;
   * the same on ProtocolVersion 2 for the types whose entities depend on it
     (hoods, dish warmers, coffee systems, washing machines, tumble dryers);
+  * an appliance on protocol 4 whose DeviceType 39 MieleAppliance does not
+    map, so it resolves to UNKNOWN;
   * the model captures in tests/fixtures.
 
 Slow data follows the coordinator's own gates: DOP2 leaves only for appliances
@@ -257,6 +259,11 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         if t is not MieleAppliance.UNKNOWN
     },
     **{f"{t.name.lower()}.pv2": scenario(t, 2) for t in PROTOCOL_2_VARIANTS},
+    "unmapped_type_39.pv4": {
+        "ident": ident(MieleAppliance.UNKNOWN, 4) | {"device_type": 39},
+        "state": generic_state(MieleAppliance.UNKNOWN),
+        "late": late_data(MieleAppliance.UNKNOWN, 4),
+    },
     # Identifies as an ordinary induction hob, see hob_extractor_speed_supported.
     "model.kmda7876_extractor": scenario(
         MieleAppliance.HOB_INDUCTION, 2, model="KMDA7876",

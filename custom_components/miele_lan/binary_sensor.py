@@ -36,9 +36,7 @@ from .entity import (
 from .runtime import MieleLanConfigEntry
 from .extended_state import hob_zone_count, parse_hob_extended_state
 
-ALL_TYPES: tuple[MieleAppliance, ...] = tuple(
-    t for t in MieleAppliance if t is not MieleAppliance.UNKNOWN
-)
+ALL_TYPES: tuple[MieleAppliance, ...] = tuple(MieleAppliance)
 
 DOOR_STATE_OPEN = 1  # GLOBAL_EnumDoorState
 
