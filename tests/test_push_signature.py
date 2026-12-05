@@ -14,7 +14,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from asyncmiele.utils import crypto  # noqa: E402
+from custom_components.miele_lan.transport import encrypt, sign_request  # noqa: E402
 
 from custom_components.miele_lan import diagnostics  # noqa: E402
 from custom_components.miele_lan.push_listener import (  # noqa: E402
@@ -36,19 +36,17 @@ BODY = json.dumps({"Resource": "/State", "Content": {"Status": 5}}).encode()
 def _signed_push(*, host: str = HOST, plain: bytes = BODY):
     """A push as an appliance would send it, signed like the integration signs."""
     padded = _miele_pad(plain)
-    auth, iv = crypto.build_auth_header(
-        method="PUT",
-        host=host,
+    auth, iv = sign_request(
+        "PUT", host,
         resource=PATH,
         date=DATE,
         group_id=bytes.fromhex(GROUP_ID),
         group_key=bytes.fromhex(GROUP_KEY),
-        content_type_header=CTYPE,
-        accept_header=ACCEPT,
+        content_type=CTYPE,
         body=padded,
     )
     gk = bytes.fromhex(GROUP_KEY)
-    body = crypto.encrypt_payload(padded, gk[: len(gk) // 2], iv)
+    body = encrypt(padded, gk[: len(gk) // 2], iv)
     headers = {
         "Host": HOST,
         "Content-Type": CTYPE,

@@ -219,7 +219,6 @@ Nothing listed: the network drops multicast. Usual causes: IGMP snooping without
 logger:
   logs:
     custom_components.miele_lan: debug
-    asyncmiele: debug
 ```
 
 **Raw data for bug reports.** Services `miele_lan.dump_dop2_leaf` (**Dump DOP2 leaf**) and `miele_lan.dump_rest_resource` (**Dump REST resource**) read one DOP2 leaf or REST resource and return it (read-only).
