@@ -8,7 +8,6 @@ from typing import Any
 DOMAIN = "miele_lan"
 # hass.data key: entry_id -> {fab: host} of the appliances enrolled in this run.
 DEFAULT_NAME = "Miele@LAN"
-DEFAULT_TIMEOUT = 10.0
 
 # mDNS service types Miele appliances advertise themselves under. Household
 # appliances use `_mieleathome`; semi-professional ones (e.g. the PG8133
@@ -79,7 +78,6 @@ CONF_STATIC_IPS = "static_ips"      # optional dict fab→ip for users whose mDN
 STATIC_IPS_TEXT_FIELD = "static_ips_text"  # options-flow free-form fab=ip textarea field
 CONF_ADVERTISE_ADDRESS = "advertise_address"  # optional override for the mDNS-advertised push-listener IP (issue #45)
 
-CONF_FLOW_KIND = "flow_kind"        # "cloud" vs "manual" (single-device legacy path)
 DEFAULT_HA_PUSH_PORT = 18082
 
 # /State action keys. There is no Resume value — the app resumes a paused
@@ -119,24 +117,11 @@ PROGRAM_SELECT_LEAF = 1577
 # and confirmed working on the H7560BP oven via DOP2 writes (light, switch on/off). Not
 # universal: on a G7310 dishwasher (issue #16) the same opcodes answer HTTP 500 and have
 # never switched the appliance — see set_power's leaf 2/1586 path in api.py.
-OPCODE_NOP = 0x00
-OPCODE_START = 0x01
 OPCODE_STOP = 0x02
-OPCODE_PAUSE = 0x03
-OPCODE_START_DELAY = 0x08
-OPCODE_DOOR_OPEN = 0x0B
-OPCODE_DOOR_CLOSE = 0x0C
 OPCODE_LIGHT_ON = 0x0D
 OPCODE_LIGHT_OFF = 0x0E
-OPCODE_FACTORY_RESET = 0x0F
 OPCODE_SWITCH_ON = 0x10
-OPCODE_NEXT = 0x11
-OPCODE_BACK = 0x12
 OPCODE_SWITCH_OFF = 0x13
-OPCODE_KEEPALIVE = 0x15
-OPCODE_PROGRAM_STOP = 0x36
-OPCODE_PROGRAM_ABORT = 0x37
-OPCODE_PROGRAM_FINALIZE = 0x38
 
 # DOP2 leaf 2/1586 (GLOBAL_EnumApplianceState) — what the official Miele app
 # actually calls for its power toggle (SetApplianceStateAsync), not
@@ -383,9 +368,6 @@ DOORED_FAMILY: tuple[MieleAppliance, ...] = (
     MieleAppliance.DISH_WARMER,
 )
 
-# Devices that report Light as a meaningful value (1=on, 2=off) instead of 0=unsupported.
-HAS_LIGHT_STATE: tuple[MieleAppliance, ...] = LIGHTABLE_FAMILY
-
 # Power switch — devices that can be switched on/off remotely (panel power),
 # not the same as Start/Stop of a program (which is heat-gated).
 # Tumble dryer: verified on an EK037 module (FW 04.05): the DOP2 2/1586 write
@@ -421,16 +403,3 @@ def wants_power_switch(device_type: MieleAppliance, *, hood_dop1_supported: bool
     if device_type is MieleAppliance.HOOD:
         return not hood_dop1_supported
     return True
-
-
-# Known-good DOP2 leaves on the H7560BP, per protocol_findings memory.
-LEAF_DEVICE_COMBINED_STATE = (2, 1586)   # 24 B — modern
-LEAF_DEVICE_COMBINED_LEGACY = (2, 256)   # 232 B — deprecated alias
-LEAF_HOURS_OF_OPERATION = (2, 119)       # 47 B
-LEAF_CYCLE_COUNTER = (2, 138)            # 49 B
-LEAF_USER_REQUEST_STATUS = (2, 1583)     # readable echo of last request
-LEAF_SF_VALUE = (2, 105)                 # indexed by SfValueId in idx1
-LEAF_UNKNOWN_2_1577 = (2, 1577)          # 278 B — TBD
-LEAF_PROGRAM_LIST = (14, 1570)           # 62 B — oven program list (legacy layout)
-LEAF_OPTION_LIST = (14, 1571)            # 212 B — options for selected program
-LEAF_GENERAL_1_17 = (1, 17)              # 402 B — general capabilities/info
