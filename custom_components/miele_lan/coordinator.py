@@ -260,6 +260,17 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
         return self.device_type is MieleAppliance.HOOD and self.protocol_version == 2
 
     @property
+    def device_context_answered(self) -> bool:
+        """Whether DOP2 2/1585 has answered with a device context.
+
+        Gates the laundry Power switch: a TWC660WP dryer (EK057 FW 08.32)
+        answers 404 on 2/1586 and every other DOP2 leaf, W2/T2 machines
+        (#90) 404 on all of DOP2, and the old protocol has none, while a
+        WTR870 washer-dryer that answers 2/1585 takes the power write.
+        """
+        return bool(self._data.device_context)
+
+    @property
     def power_dop1_supported(self) -> bool:
         """Whether power is switched with the Dop1 DeviceAction write: a
         warming drawer or coffee machine on the older protocol, which has

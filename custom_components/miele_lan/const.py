@@ -481,10 +481,13 @@ DOORED_FAMILY: tuple[MieleAppliance, ...] = (
 # refuses DeviceAction 3 (HTTP 400).
 POWERABLE_FAMILY: tuple[MieleAppliance, ...] = (
     *OVEN_FAMILY, *DISHWASHER_FAMILY,
+    # Laundry: set_power switched a WTR870 washer-dryer (EK037, FW 04.05)
+    # off, and on again from off. Only once 2/1585 has answered, see
+    # MieleLanCoordinator.device_context_answered.
+    *LAUNDRY_FAMILY,
     MieleAppliance.DISH_WARMER,
     MieleAppliance.COFFEE_SYSTEM,
     MieleAppliance.HOOD,
-    MieleAppliance.TUMBLE_DRYER,
 )
 
 
