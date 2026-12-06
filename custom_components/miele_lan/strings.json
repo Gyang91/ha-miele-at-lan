@@ -3272,6 +3272,12 @@
           "waterproof": "Waterproof system",
           "other": "Other"
         }
+      },
+      "energy_forecast": {
+        "name": "Energy forecast"
+      },
+      "water_forecast": {
+        "name": "Water forecast"
       }
     },
     "binary_sensor": {

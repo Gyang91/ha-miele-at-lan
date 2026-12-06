@@ -998,6 +998,16 @@ def _consumable_percent(ctx: dict[str, Any], key: str) -> Any:
     return v if isinstance(v, (int, float)) else None
 
 
+# Appliances with water to count: not dryers, which keep no water counter.
+_LIFETIME_WATER_TYPES: tuple[MieleAppliance, ...] = tuple(
+    t for t in (*LAUNDRY_FAMILY, *DISHWASHER_FAMILY)
+    if t not in (
+        MieleAppliance.TUMBLE_DRYER,
+        MieleAppliance.TUMBLE_DRYER_SEMI_PROFESSIONAL,
+        MieleAppliance.DRYER_PROFESSIONAL,
+    )
+)
+
 DEVICE_CONTEXT_SENSORS: tuple[MieleLanDeviceContextSensorDef, ...] = (
     MieleLanDeviceContextSensorDef(
         types=TWINDOS_FAMILY,
@@ -1135,14 +1145,7 @@ DEVICE_CONTEXT_SENSORS: tuple[MieleLanDeviceContextSensorDef, ...] = (
     # Not dryers: they keep no water counter, so a dryer registered by an
     # older version (or another install) gets no water total from the registry.
     MieleLanDeviceContextSensorDef(
-        types=tuple(
-            t for t in (*LAUNDRY_FAMILY, *DISHWASHER_FAMILY)
-            if t not in (
-                MieleAppliance.TUMBLE_DRYER,
-                MieleAppliance.TUMBLE_DRYER_SEMI_PROFESSIONAL,
-                MieleAppliance.DRYER_PROFESSIONAL,
-            )
-        ),
+        types=_LIFETIME_WATER_TYPES,
         description=MieleLanDeviceContextSensorDescription(
             key="lifetime_water",
             translation_key="lifetime_water",
@@ -1151,6 +1154,30 @@ DEVICE_CONTEXT_SENSORS: tuple[MieleLanDeviceContextSensorDef, ...] = (
             native_unit_of_measurement=UnitOfVolume.LITERS,
             required_key="lifetime_water_l",
             value_fn=lambda ctx: ctx.get("lifetime_water_l"),
+        ),
+    ),
+    # Most appliances that serve 2/1585 carry no forecast, so these exist
+    # only once one is read.
+    MieleLanDeviceContextSensorDef(
+        types=(*LAUNDRY_FAMILY, *DISHWASHER_FAMILY),
+        description=MieleLanDeviceContextSensorDescription(
+            key="energy_forecast",
+            translation_key="energy_forecast",
+            native_unit_of_measurement="%",
+            entity_category=EntityCategory.DIAGNOSTIC,
+            required_key="energy_forecast_pct",
+            value_fn=lambda ctx: ctx.get("energy_forecast_pct"),
+        ),
+    ),
+    MieleLanDeviceContextSensorDef(
+        types=_LIFETIME_WATER_TYPES,
+        description=MieleLanDeviceContextSensorDescription(
+            key="water_forecast",
+            translation_key="water_forecast",
+            native_unit_of_measurement="%",
+            entity_category=EntityCategory.DIAGNOSTIC,
+            required_key="water_forecast_pct",
+            value_fn=lambda ctx: ctx.get("water_forecast_pct"),
         ),
     ),
 )
