@@ -3,8 +3,10 @@ on/off representation as a switch / light.
 
 * `wake`          — devices with deep-standby. Sends DeviceAction:2 to
   pull the device back to a remote-controllable state.
-* `stop_program`  — oven-family. Sends DOP2 STOP (no heat risk; cleanly
-  ends a running program) via GLOBAL_USER_REQ.
+* `stop_program`  — oven-family. Sends a GLOBAL_USER_REQ chosen as the app
+  does: for a started programme the first gentle stop request the oven
+  offers in its DeviceContext, otherwise STOP (see
+  `MieleLanClient.stop_program`).
 * `start_process`, `stop_process` — laundry + dishwasher
   (START_STOP_PROCESS_FAMILY). Send `ProcessAction` via `PUT /State`
   instead of DOP2 — the only control surface on appliances whose firmware
@@ -28,7 +30,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
     DISHWASHER_FAMILY,
-    OPCODE_STOP,
     OVEN_FAMILY,
     PROCESS_ACTION_PAUSE,
     PROCESS_ACTION_START,
@@ -63,6 +64,11 @@ def _process_action_press(action: int) -> Callable[[MieleLanCoordinator], Awaita
     return press
 
 
+async def _stop_program_press(coordinator: MieleLanCoordinator) -> None:
+    state = coordinator.data.state if coordinator.data else None
+    await coordinator.client.stop_program(state)
+
+
 BUTTONS: tuple[MieleLanButtonDef, ...] = (
     MieleLanButtonDef(
         types=WAKEABLE_FAMILY,
@@ -77,7 +83,7 @@ BUTTONS: tuple[MieleLanButtonDef, ...] = (
         description=MieleLanButtonDescription(
             key="stop_program",
             translation_key="stop_program",
-            press_fn=lambda coord: coord.client.write_user_request(OPCODE_STOP),
+            press_fn=_stop_program_press,
         ),
     ),
     MieleLanButtonDef(
