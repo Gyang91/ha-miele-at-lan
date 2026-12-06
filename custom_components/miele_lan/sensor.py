@@ -29,7 +29,6 @@ from homeassistant.const import (
     UnitOfVolume,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import enums
@@ -46,7 +45,6 @@ from .const import (
     COOLING_FAMILY,
     CYCLE_FAMILY,
     DISHWASHER_FAMILY,
-    DOMAIN,
     HOB_FAMILY,
     LAUNDRY_FAMILY,
     NOTIFICATION_KEYS,
@@ -73,6 +71,7 @@ from .entity import (
     ReadLog,
     add_entities_when_ready,
     async_setup_appliance_entities,
+    registered,
 )
 from .program_names import program_id_table
 from .runtime import MieleLanConfigEntry
@@ -1361,15 +1360,12 @@ def _registered_device_context(
     this the totals would be missing from the Energy dashboard and the
     forecasts shown as no longer provided until then.
     """
-    registry = er.async_get(hass)
     return frozenset(
         d.description.key
         for d in DEVICE_CONTEXT_SENSORS
         if d.description.key in (*LIFETIME_TOTALS, *FORECASTS)
         and coord.device_type in d.types
-        and registry.async_get_entity_id(
-            "sensor", DOMAIN, f"{coord.client.route}_{d.description.key}"
-        )
+        and registered(hass, coord, "sensor", d.description.key)
     )
 
 

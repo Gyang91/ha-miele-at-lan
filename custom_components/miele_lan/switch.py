@@ -31,12 +31,10 @@ from homeassistant.components.switch import (
     SwitchEntityDescription,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import MieleLanClient
 from .const import (
-    DOMAIN,
     LAUNDRY_FAMILY,
     POWERABLE_FAMILY,
     MieleAppliance,
@@ -49,6 +47,7 @@ from .entity import (
     ReadLog,
     add_entities_when_ready,
     async_setup_appliance_entities,
+    registered,
 )
 from .runtime import MieleLanConfigEntry
 
@@ -108,11 +107,14 @@ async def async_setup_entry(
                 dt, hood_dop1_supported=coord.hood_dop1_supported
             ):
                 continue
-            if dt in LAUNDRY_FAMILY and not _registered(
-                hass, f"{coord.client.route}_{d.description.key}"
+            if dt in LAUNDRY_FAMILY and not registered(
+                hass, coord, "switch", d.description.key
             ):
                 # A washer or dryer is not woken for 2/1585 (#65), so one
-                # asleep at setup gets its switch once the leaf answers.
+                # asleep at setup gets its switch once the leaf answers. One
+                # that had it before keeps it at once: otherwise, after a
+                # restart, it could not be switched on from Home Assistant
+                # until it was next switched on by hand.
                 add_entities_when_ready(
                     entry,
                     coord,
@@ -126,17 +128,6 @@ async def async_setup_entry(
         return entities
 
     async_setup_appliance_entities(hass, entry, async_add_entities, _entities)
-
-
-def _registered(hass: HomeAssistant, unique_id: str) -> bool:
-    """Whether the entity registry holds this switch from an earlier run.
-
-    A washer or dryer that got its Power switch once has answered 2/1585.
-    Without this, after a restart it would have no switch until it is next
-    switched on by hand and 2/1585 is read again, up to ten minutes later,
-    so it could not be switched on from Home Assistant.
-    """
-    return er.async_get(hass).async_get_entity_id("switch", DOMAIN, unique_id) is not None
 
 
 class MieleLanSwitch(MieleLanEntity, SwitchEntity):
