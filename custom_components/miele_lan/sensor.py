@@ -29,6 +29,7 @@ from homeassistant.const import (
     UnitOfVolume,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import enums
@@ -45,6 +46,7 @@ from .const import (
     COOLING_FAMILY,
     CYCLE_FAMILY,
     DISHWASHER_FAMILY,
+    DOMAIN,
     HOB_FAMILY,
     LAUNDRY_FAMILY,
     NOTIFICATION_KEYS,
@@ -1130,8 +1132,17 @@ DEVICE_CONTEXT_SENSORS: tuple[MieleLanDeviceContextSensorDef, ...] = (
             value_fn=lambda ctx: ctx.get("lifetime_energy_wh"),
         ),
     ),
+    # Not dryers: they keep no water counter, so a dryer registered by an
+    # older version (or another install) gets no water total from the registry.
     MieleLanDeviceContextSensorDef(
-        types=(*LAUNDRY_FAMILY, *DISHWASHER_FAMILY),
+        types=tuple(
+            t for t in (*LAUNDRY_FAMILY, *DISHWASHER_FAMILY)
+            if t not in (
+                MieleAppliance.TUMBLE_DRYER,
+                MieleAppliance.TUMBLE_DRYER_SEMI_PROFESSIONAL,
+                MieleAppliance.DRYER_PROFESSIONAL,
+            )
+        ),
         description=MieleLanDeviceContextSensorDescription(
             key="lifetime_water",
             translation_key="lifetime_water",
@@ -1143,6 +1154,9 @@ DEVICE_CONTEXT_SENSORS: tuple[MieleLanDeviceContextSensorDef, ...] = (
         ),
     ),
 )
+
+
+LIFETIME_TOTALS = ("lifetime_energy", "lifetime_water")
 
 
 # WLAN connection info — surfaced from the device's `/WLAN/` endpoint.
@@ -1291,8 +1305,12 @@ async def async_setup_entry(
         if any(dt in d.types for d in DOP2_SENSORS):
             add_entities_when_ready(entry, coord, _dop2_sensors, async_add_entities)
         if any(dt in d.types for d in DEVICE_CONTEXT_SENSORS):
+            registered = _registered_lifetime_totals(hass, coord)
             add_entities_when_ready(
-                entry, coord, _device_context_sensors, async_add_entities
+                entry,
+                coord,
+                lambda c, registered=registered: _device_context_sensors(c, registered),
+                async_add_entities,
             )
         if dt in DISHWASHER_FAMILY:
             add_entities_when_ready(
@@ -1303,6 +1321,27 @@ async def async_setup_entry(
         return entities
 
     async_setup_appliance_entities(hass, entry, async_add_entities, _entities)
+
+
+def _registered_lifetime_totals(
+    hass: HomeAssistant, coord: MieleLanCoordinator
+) -> frozenset[str]:
+    """Lifetime totals the registry already knows for this appliance.
+
+    A washer or dryer asleep at HA start delivers no 2/1585 until its next
+    programme (#65), and this fork never wakes it for that read, so without
+    this the totals would be missing from the Energy dashboard until then.
+    """
+    registry = er.async_get(hass)
+    return frozenset(
+        d.description.key
+        for d in DEVICE_CONTEXT_SENSORS
+        if d.description.key in LIFETIME_TOTALS
+        and coord.device_type in d.types
+        and registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{coord.client.route}_{d.description.key}"
+        )
+    )
 
 
 def _dop2_sensors(coord: MieleLanCoordinator) -> list[SensorEntity]:
@@ -1329,11 +1368,12 @@ def _dop2_sensors(coord: MieleLanCoordinator) -> list[SensorEntity]:
     return entities
 
 
-def _device_context_sensors(coord: MieleLanCoordinator) -> list[SensorEntity]:
-    """Sensors fed by DOP2 2/1585, for what the leaf has reported so far."""
-    ctx = coord.data.device_context if coord.data else {}
-    if not ctx:
-        return []
+def _device_context_sensors(
+    coord: MieleLanCoordinator, registered: frozenset[str] = frozenset()
+) -> list[SensorEntity]:
+    """Sensors fed by DOP2 2/1585, for what the leaf has reported so far,
+    plus the `registered` lifetime totals, which keep their last value."""
+    ctx = (coord.data.device_context if coord.data else None) or {}
     containers = ctx.get("dos_containers") or []
     entities: list[SensorEntity] = []
     for d in DEVICE_CONTEXT_SENSORS:
@@ -1342,10 +1382,16 @@ def _device_context_sensors(coord: MieleLanCoordinator) -> list[SensorEntity]:
         ci = d.description.container_index
         if ci is not None and len(containers) <= ci:
             continue
-        rk = d.description.required_key
-        if rk is not None and ctx.get(rk) is None:
+        key = d.description.key
+        if not ctx and key not in registered:
             continue
-        entities.append(MieleLanDeviceContextSensor(coord, d.description))
+        rk = d.description.required_key
+        if rk is not None and ctx.get(rk) is None and key not in registered:
+            continue
+        if key in LIFETIME_TOTALS:
+            entities.append(MieleLanLifetimeTotalSensor(coord, d.description))
+        else:
+            entities.append(MieleLanDeviceContextSensor(coord, d.description))
     return entities
 
 
@@ -1611,6 +1657,36 @@ class MieleLanDeviceContextSensor(MieleLanEntity, SensorEntity):
         return self._miele_read(
             self.entity_description.value_fn, self.coordinator.data.device_context, ReadLog.ERROR_AND_INPUT
         )
+
+
+class MieleLanLifetimeTotalSensor(MieleLanDeviceContextSensor, RestoreSensor):
+    """Lifetime energy or water total that keeps its last value.
+
+    2/1585 is read only while a washer or dryer is awake, and a missed read
+    can empty the device context. The sensor keeps the last total it read,
+    also across a restart, so the Energy dashboard does not lose it.
+    """
+
+    def __init__(
+        self,
+        coordinator: MieleLanCoordinator,
+        description: MieleLanDeviceContextSensorDescription,
+    ) -> None:
+        super().__init__(coordinator, description)
+        self._last_value: int | float | None = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_sensor_data()
+        if last is not None and isinstance(last.native_value, (int, float)):
+            self._last_value = last.native_value
+
+    @property
+    def native_value(self) -> Any:
+        value = super().native_value
+        if value is not None:
+            self._last_value = value
+        return self._last_value
 
 
 class MieleLanNotificationSensor(MieleLanEntity, SensorEntity):
