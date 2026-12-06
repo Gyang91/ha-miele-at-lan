@@ -244,6 +244,27 @@ def dos_container_field(ctx: dict[str, Any], idx: int, key: str) -> Any:
     return container.get(key)
 
 
+def _eco_forecast(prog: dict[int, tuple[int, Any]] | None, field: int) -> int | None:
+    """EcoFeedback forecast from prog field 8 (energy) / 9 (water).
+
+    GLOBAL_GenericParameterValueReadOnlyU8: 1 RequestMask, 2 CurrentValue,
+    3 IntType. Appliances without the forecast send mask 0 and value 0, so
+    only a mask of 8 or 9 counts. Dishwashers tag their water forecast 44
+    (GLOBAL_VALINT_ECO_WATER_LITER), whose scale is unknown, so only an
+    untagged or percent (1) value is read.
+    """
+    if not prog:
+        return None
+    m = prog.get(field)
+    if not (m and isinstance(m[1], dict)):
+        return None
+    sub = m[1]
+    if sub.get(1, (None, None))[1] not in (8, 9) or sub.get(3, (None, None))[1] not in (0, 1):
+        return None
+    value = sub.get(2, (None, None))[1]
+    return value if isinstance(value, int) else None
+
+
 def _consumption_counter(attrs: dict | None, key: int) -> int | None:
     """A consumption counter kept in GLOBAL_DeviceAttributesDWTDWM attribute `key`.
 
@@ -391,6 +412,8 @@ def parse_global_device_context(payload: bytes) -> dict[str, Any]:
             device_attributes.get(1, (None, None))[1]
             if device_attributes else None
         ),
+        "energy_forecast_pct": _eco_forecast(prog, 8),
+        "water_forecast_pct": _eco_forecast(prog, 9),
         "wash2dry_state": (
             _WASH2DRY_LABELS.get(wash2dry_raw) if wash2dry_raw is not None else None
         ),
