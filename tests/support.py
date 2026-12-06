@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any, NamedTuple
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.miele_lan.coordinator import MieleLanCoordinator, MieleLanData
 from custom_components.miele_lan.runtime import MieleLanRuntimeData
@@ -165,6 +166,22 @@ class _RecordingZeroconf:
         self.live.remove(info)
 
 
+def new_hass(config_dir: Path | str) -> HomeAssistant:
+    """A fresh HomeAssistant with a loaded, empty entity registry, as the
+    platforms find it at setup. Nothing is loaded from disk."""
+    hass = HomeAssistant(str(config_dir))
+    registry = er.async_get(hass)
+    try:
+        registry.entities = er.EntityRegistryItems(hass)
+    except TypeError:  # older Home Assistant releases take no argument
+        registry.entities = er.EntityRegistryItems()
+    registry._entities_data = registry.entities.data
+    registry.deleted_entities = {}
+    if hasattr(er, "EntityRegistrySettings"):  # newer releases load these too
+        registry.settings = er.EntityRegistrySettings()
+    return hass
+
+
 def fake_entry(entry_id: str = "test", unloads: list | None = None) -> SimpleNamespace:
     """The parts of a ConfigEntry that a coordinator bound to it and the
     platforms use. `unloads` collects what is registered with async_on_unload."""
@@ -203,7 +220,7 @@ def make_coordinator(
     the entry's `runtime_data` so platform setup finds it.
     """
     entry = entry or fake_entry()
-    coord = MieleLanCoordinator(HomeAssistant(str(config_dir)), entry, client, fab)
+    coord = MieleLanCoordinator(new_hass(config_dir), entry, client, fab)
     if data:
         coord._data = MieleLanData(**data)
     if publish:
