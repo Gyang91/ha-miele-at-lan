@@ -145,6 +145,10 @@ USER_REQUEST_LEAF = 1583
 # DOP2 GLOBAL_PS_Select leaf — programme selection (#61).
 PROGRAM_SELECT_UNIT = 2
 PROGRAM_SELECT_LEAF = 1577
+# DOP2 GLOBAL_DeviceContext leaf. An H7264B oven answers it under unit 1
+# (#61); laundry and dishwashers use unit 2.
+DEVICE_CONTEXT_LEAF = 1585
+OVEN_DEVICE_CONTEXT_UNIT = 1
 
 # DOP2 GLOBAL_NTFCTN_Show leaf — what the appliance is telling the user (#15).
 NOTIFICATIONS_LEAF = 131
@@ -210,6 +214,10 @@ OPCODE_LIGHT_ON = 0x0D
 OPCODE_LIGHT_OFF = 0x0E
 OPCODE_SWITCH_ON = 0x10
 OPCODE_SWITCH_OFF = 0x13
+# The app's DetermineStopRequestHelper: a started oven that offers one of
+# these user requests in DeviceContext field 9 is stopped with the first one
+# it offers, in this order, instead of with STOP.
+GENTLE_STOP_REQUESTS: tuple[int, ...] = (55, 56, 57)
 
 # DOP2 leaf 2/1586 (GLOBAL_EnumApplianceState) — what the official Miele app
 # actually calls for its power toggle (SetApplianceStateAsync), not

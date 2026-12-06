@@ -27,6 +27,7 @@ from .const import (
     APPLIANCE_STATE_ON,
     APPLIANCE_STATE_UNIT,
     DEVICE_ACTION_WAKE,
+    DEVICE_CONTEXT_LEAF,
     DISHWASHER_FAMILY,
     DOP1_DEVICE_ACTION_OBJECT_ID,
     DOP1_DEVICE_ACTION_STRUKTUR_VERSION,
@@ -43,9 +44,12 @@ from .const import (
     DOP1_SWITCHLIGHT_OBJECT_ID,
     DOP1_SWITCHLIGHT_STRUKTUR_VERSION,
     DOP2_ERROR_TEMPERATURE_OUT_OF_RANGE,
+    GENTLE_STOP_REQUESTS,
     LAUNDRY_FAMILY,
+    OPCODE_STOP,
     OPCODE_SWITCH_OFF,
     OPCODE_SWITCH_ON,
+    OVEN_DEVICE_CONTEXT_UNIT,
     PROCESS_ACTION_PAUSE,
     PROCESS_ACTION_START,
     PROCESS_ACTION_STOP,
@@ -55,16 +59,20 @@ from .const import (
     RUN_ON_TIME_MINUTES,
     SELECTION_TYPE_PARAMETER,
     STATUS_IN_USE,
+    STATUS_PAUSE,
+    STATUS_PROGRAM_ENDED,
     STATUS_PROGRAMMED,
     STATUS_WAITING_TO_START,
     USER_REQUEST_LEAF,
     USER_REQUEST_UNIT,
     MieleAppliance,
     parse_minutes_field,
+    usable_status,
 )
-from .dop2 import _walk_fields
+from .dop2 import _walk_fields, parse_supported_user_requests
 from .transport import (
     MieleTransport,
+    MieleTransportError,
     NetworkConnectionError,
     NetworkTimeoutError,
     ParseError,
@@ -288,6 +296,26 @@ def check_process_action_precondition(
     if device_type in LAUNDRY_FAMILY:
         return _check_laundry_precondition(state, action)
     return None
+
+
+_OVEN_STARTED_STATUSES = frozenset({STATUS_WAITING_TO_START, STATUS_IN_USE, STATUS_PROGRAM_ENDED})
+
+
+def oven_program_started(state: dict[str, Any] | None) -> bool:
+    """Whether an oven's programme counts as started for choosing the stop request.
+
+    The app counts waiting to start, running, paused and ended as started.
+    An H7264B also reports Status 6 for a programme that is selected and not
+    started yet (#61), so 6 counts only once some time has elapsed.
+    """
+    if not state:
+        return False
+    status = usable_status(state)
+    if status in _OVEN_STARTED_STATUSES:
+        return True
+    if status == STATUS_PAUSE:
+        return (parse_minutes_field(state.get("ElapsedTime")) or 0) > 0
+    return False
 
 
 # --- Dop1 request builders --------------------------------------------------
@@ -788,6 +816,38 @@ class MieleLanClient:
         await self._put_dop2(resource, payload)
 
     # --- light / power convenience ------------------------------------------
+
+    async def stop_program(self, state: dict[str, Any] | None = None) -> None:
+        """Stop the programme of an oven, choosing the request as the app does.
+
+        `state` is the caller's last-known `/State`. When the programme counts
+        as started (`oven_program_started`), the oven's DeviceContext is read
+        once and the first of GENTLE_STOP_REQUESTS it offers in field 9 is
+        sent; a timed programme on an H7264B resumed after a plain STOP (#61).
+        Otherwise, and whenever that read fails, the request is STOP.
+
+        The request goes to DOP2 2/1583; a refusal is reported as it is.
+        """
+        started = oven_program_started(state)
+        opcode = OPCODE_STOP
+        offered: list[int] | str | None = None
+        if started:
+            try:
+                offered = parse_supported_user_requests(
+                    await self.read_dop2(OVEN_DEVICE_CONTEXT_UNIT, DEVICE_CONTEXT_LEAF)
+                )
+            except MieleTransportError as exc:
+                offered = f"read failed: {exc!r}"
+            else:
+                opcode = next((r for r in GENTLE_STOP_REQUESTS if r in offered), OPCODE_STOP)
+        _LOGGER.debug(
+            "Stop program: Status %s, started %s, offered %s, sending user request %d",
+            state.get("Status") if state else None,
+            started,
+            offered,
+            opcode,
+        )
+        await self.write_user_request(opcode)
 
     async def light_on(self) -> None:
         """Turn interior light on via the clean /State JSON API (no DOP2 needed)."""
