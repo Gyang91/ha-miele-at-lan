@@ -38,7 +38,7 @@ Fork of [tiehfood/ha-miele-at-lan](https://github.com/tiehfood/ha-miele-at-lan).
 | **Tumble dryer** | TWC/TWV/TMV series | status, program, phase, drying step, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, Smart Grid, Wash2Dry, energy per program & lifetime ¹, hours of operation | start / stop, wake, power ² |
 | **Fridge / freezer / fridge-freezer** | KF 7772 B, K 7000, KFN, KFNS, … | per-zone current & target temp, per-zone door, SuperCool, SuperFreeze, failure | — (see [Limitations](#limitations)) |
 | **Wine cabinet** | KWT 6000, KWNS, KWTUS, wine + freezer | per-zone temp, per-zone door, light state | — (see [Limitations](#limitations)) |
-| **Hood / range vent** | DA series, EK039W | fan step, light state, grease & charcoal filter saturation ³ | fan (off / 1-3 / boost, boost 2 where the hood has it) ³, fan run-on time ³, light (dimmable where the hood reports it), power ⁴ |
+| **Hood / range vent** | DA series, EK039W | fan step, light state, grease & charcoal filter use ³ | fan (off / 1-3 / boost, boost 2 where the hood has it) ³, fan run-on time ³, light (dimmable where the hood reports it), power ⁴ |
 | **Coffee system** | CVA series | status | wake, power, light |
 | **Dish warmer** | ESW series | status, door | wake, power |
 
@@ -46,7 +46,7 @@ Diagnostic entities (raw enums, WLAN info, push state, firmware version) are cre
 
 1. From DOP2 leaf `2/1585`. Only where the WiFi module exposes DOP2 (not on EK057 washers with firmware 08.x). Read only while the appliance is on; the entities appear once the leaf first answers. Energy in Wh and water in L are the appliance's own counters (`total_increasing`, Energy dashboard ready); program counters restart with each program.
 2. DOP2 leaf `2/1586`. Tested on an EK037 module: off within a second; on via wake-and-retry.
-3. Legacy Dop1 protocol, used for hoods reporting `ProtocolVersion 2`, as the official Miele app does. Hoods reporting 3/4 keep the read-only fan step and the light, and get a power switch instead.
+3. Legacy Dop1 protocol, used for hoods reporting `ProtocolVersion 2`, as the official Miele app does. **Grease filter** and **Charcoal filter** show in % how much of the hood's own operating-hour limit each filter has used, and can go above 100 % when a filter is overdue; the 0–4 saturation grades appear only on hoods that report them. Hoods reporting 3/4 keep the read-only fan step and the light, and get a power switch instead.
 4. Only for hoods reporting `ProtocolVersion 3/4`. On Dop1 hoods the fan entity covers on/off, and GLOBAL_USER_REQ (the switch's fallback) answers HTTP 404.
 
 ### Integrated extractor speed (KMDA7876)
