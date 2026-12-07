@@ -307,3 +307,101 @@ def parse_dop1_hood_charcoal_filter_percent(hex_str: str | None) -> int | None:
     The caller must gate this layout by appliance type and protocol.
     """
     return _dop1_hood_filter_percent(hex_str, DOP1_HOOD_CHARCOAL_FILTER_OFFSET)
+
+
+# The blob of a washing machine on the old protocol (ProtocolVersion 2), as
+# the Miele app decodes it: a 3-byte header (appliance kind, layout version)
+# and a 64-byte data section, the same for every model. Both counters are
+# big-endian u16. Checked on a WMV960 WPS (XKM3100W, firmware 02.72) against
+# the Miele app every few seconds during a 60 C cotton cycle, 2026-11-03:
+# water rose 23 -> 68 litres, energy went 14 -> 15 (1.4 -> 1.5 kWh), and both
+# kept their final values after the cycle ended. The blob is 67 bytes
+# whenever the machine is powered on (both counters read zero until a
+# programme runs) and empty once it is switched off. A tumble dryer on this
+# protocol sends 16 bytes without a counter, hence the exact length check.
+DOP1_WASHER_EXTENDED_STATE_LENGTH = 67
+DOP1_WASHER_ENERGY_OFFSET = 50
+DOP1_WASHER_WATER_OFFSET = 52
+
+
+def _dop1_washer_u16(hex_str: str | None, offset: int) -> int | None:
+    if not isinstance(hex_str, str):
+        return None
+    try:
+        payload = bytes.fromhex(hex_str)
+    except ValueError:
+        return None
+    if len(payload) != DOP1_WASHER_EXTENDED_STATE_LENGTH:
+        return None
+    return int.from_bytes(payload[offset:offset + 2], "big")
+
+
+def parse_dop1_washer_energy_kwh(hex_str: str | None) -> float | None:
+    """Read the washer's cycle energy counter (bytes 50-51, tenths of a kWh).
+
+    The caller must gate this layout by appliance type and protocol.
+    """
+    raw = _dop1_washer_u16(hex_str, DOP1_WASHER_ENERGY_OFFSET)
+    return None if raw is None else raw / 10
+
+
+def parse_dop1_washer_water_litres(hex_str: str | None) -> int | None:
+    """Read the washer's cycle water counter (bytes 52-53, litres).
+
+    The caller must gate this layout by appliance type and protocol.
+    """
+    return _dop1_washer_u16(hex_str, DOP1_WASHER_WATER_OFFSET)
+
+
+# The Miele app reads one 24 byte DeviceState_Redesign layout for every
+# dishwasher on the old protocol (ProtocolVersion 2): a big-endian u16
+# appliance type of 7 or 8 at bytes 0-1, then energy in tenths of a kWh at
+# bytes 15-16 and water in tenths of a litre at bytes 17-18, both big-endian
+# u16. Checked on a G6992 (EK039W, firmware 02.72) through a Quick PowerWash
+# and an Automatic cycle, 2026-11-03: water matched the app at 3.7, 5.3 and
+# 10.7 l, energy at 0.4 and 0.5 kWh. The counters reset when a new programme
+# starts and keep the finished cycle's totals until then; the blob is empty
+# once the machine is switched off. The older 53 byte dishwasher DeviceState
+# shares the same object id with a different layout, so only the exact
+# length is accepted.
+DOP1_DISHWASHER_EXTENDED_STATE_LENGTH = 24
+DOP1_DISHWASHER_APPLIANCE_TYPES = frozenset({7, 8})
+DOP1_DISHWASHER_ENERGY_OFFSET = 15
+DOP1_DISHWASHER_WATER_OFFSET = 17
+
+
+def _dop1_dishwasher_u16(hex_str: str | None, offset: int) -> int | None:
+    if not isinstance(hex_str, str):
+        return None
+    try:
+        payload = bytes.fromhex(hex_str)
+    except ValueError:
+        return None
+    if len(payload) != DOP1_DISHWASHER_EXTENDED_STATE_LENGTH:
+        return None
+    if int.from_bytes(payload[:2], "big") not in DOP1_DISHWASHER_APPLIANCE_TYPES:
+        return None
+    return int.from_bytes(payload[offset:offset + 2], "big")
+
+
+def is_dop1_dishwasher_extended_state(hex_str: str | None) -> bool:
+    """Whether the blob has the dishwasher layout (24 bytes, type 7 or 8 header)."""
+    return _dop1_dishwasher_u16(hex_str, 0) is not None
+
+
+def parse_dop1_dishwasher_energy_kwh(hex_str: str | None) -> float | None:
+    """Read the cycle energy (bytes 15-16, tenths of a kWh).
+
+    The caller must gate this layout by appliance type and protocol.
+    """
+    value = _dop1_dishwasher_u16(hex_str, DOP1_DISHWASHER_ENERGY_OFFSET)
+    return None if value is None else value / 10
+
+
+def parse_dop1_dishwasher_water_litres(hex_str: str | None) -> float | None:
+    """Read the cycle water (bytes 17-18, tenths of a litre).
+
+    The caller must gate this layout by appliance type and protocol.
+    """
+    value = _dop1_dishwasher_u16(hex_str, DOP1_DISHWASHER_WATER_OFFSET)
+    return None if value is None else value / 10

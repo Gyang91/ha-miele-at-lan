@@ -1495,6 +1495,12 @@
       "finish_time": {
         "name": "Finish time"
       },
+      "energy_consumption": {
+        "name": "Energy consumption"
+      },
+      "water_consumption": {
+        "name": "Water consumption"
+      },
       "cavity_temperature": {
         "name": "Cavity temperature"
       },
