@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.26.2](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.26.1...v1.26.2) (2026-12-07)
+
+
+### Code Refactoring
+
+* **config-flow:** Drop the unreachable zeroconf confirm step ([9baaf36](https://github.com/Gyang91/ha-miele-at-lan/commit/9baaf366a0626712fbaf972c736db147c55baa21))
+* Remove code nothing calls ([591f3f5](https://github.com/Gyang91/ha-miele-at-lan/commit/591f3f589ceeded1ea893819e04898ef5cb03508))
+
 ## [1.26.1](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.26.0...v1.26.1) (2026-12-07)
 
 
