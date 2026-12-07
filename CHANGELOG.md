@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.26.1](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.26.0...v1.26.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **cooling:** Show both super modes at status 146 and no temperature for a switched-off zone ([ce56158](https://github.com/Gyang91/ha-miele-at-lan/commit/ce56158b3bff1f57bb519b4c6281ae5eccaefb00))
+* **device:** Show the appliance's IP address on its device card ([9122250](https://github.com/Gyang91/ha-miele-at-lan/commit/91222507c3c676dbe9b0340d6e6205d2fb93cebf))
+* **dryer:** Show drying step 7 as Hygiene dry on dryers with the newer protocol ([2c52012](https://github.com/Gyang91/ha-miele-at-lan/commit/2c520129b83f2ea708a5f6a5ee64a6ccc2bd466f))
+* **hob:** Read zone timers of an hour or more correctly ([2f04667](https://github.com/Gyang91/ha-miele-at-lan/commit/2f04667039218bbdc4de4fd56bc14f91243ffa1c))
+* **sensor:** Show oven searing and the finished steam oven programme the way the app does ([128fa75](https://github.com/Gyang91/ha-miele-at-lan/commit/128fa759d92728e6a7dabd465efb0b466f0e39a5))
+* **sensor:** Treat negative time values as unknown ([e9e1acb](https://github.com/Gyang91/ha-miele-at-lan/commit/e9e1acb02390b8c34031af900072d3dc36788f04))
+* **switch:** Switch warming drawers and coffee machines on the older protocol the way the app does ([ba9f9f4](https://github.com/Gyang91/ha-miele-at-lan/commit/ba9f9f42e248e032a2fa60cde612387db298d478))
+* **washer:** Name 20 more programmes the app knows ([4b76aaf](https://github.com/Gyang91/ha-miele-at-lan/commit/4b76aaf54031d9cd94b9a9e4c6fda91702b8c28b))
+
 ## [1.26.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.25.0...v1.26.0) (2026-11-30)
 
 
