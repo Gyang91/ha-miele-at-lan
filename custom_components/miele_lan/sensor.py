@@ -29,7 +29,6 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.util import dt as dt_util
 
 from . import enums
 from .extended_state import (
@@ -1385,7 +1384,7 @@ class MieleLanProgramTimeSensor(MieleLanEntity, SensorEntity):
     @property
     def native_value(self) -> _dt.datetime | None:
         state = self.coordinator.data.state if self.coordinator.data else {}
-        value = program_timestamps(state, dt_util.utcnow())[self.entity_description.which]
+        value = program_timestamps(state, _utcnow())[self.entity_description.which]
         if value is None:
             if _is_idle(state):
                 self._last = None

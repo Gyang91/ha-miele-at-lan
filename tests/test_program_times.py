@@ -81,7 +81,7 @@ def _sensor(which: str, state: dict):
 def test_entity_keeps_end_after_program_ended_and_clears_when_idle(monkeypatch) -> None:
     from custom_components.miele_lan import sensor
 
-    monkeypatch.setattr(sensor.dt_util, "utcnow", lambda: NOW)
+    monkeypatch.setattr(sensor, "_utcnow", lambda: NOW)
     state = {"Status": 5, "ElapsedTime": [0, 30], "RemainingTime": [0, 24]}
     entity = _sensor("program_end", state)
     assert entity.native_value == _at(10, 24)
@@ -97,7 +97,7 @@ def test_entity_holds_value_through_minute_jitter(monkeypatch) -> None:
     from custom_components.miele_lan import sensor
 
     clock = {"now": NOW}
-    monkeypatch.setattr(sensor.dt_util, "utcnow", lambda: clock["now"])
+    monkeypatch.setattr(sensor, "_utcnow", lambda: clock["now"])
     state = {"Status": 5, "ElapsedTime": [0, 30], "RemainingTime": [0, 24]}
     entity = _sensor("program_end", state)
     first = entity.native_value
