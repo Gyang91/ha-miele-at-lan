@@ -209,7 +209,7 @@ Nothing listed: the network drops multicast. Usual causes: IGMP snooping without
 
 **Push not working (updates only every 60 s).** Enable `Mobile Controllable` on the appliance; make sure HA's listener port (default 18082) is reachable from the appliance subnet. The diagnostic **Push status** sensor shows **Push active** (state `push_active`) when push works. The other states: **Push ready, no update yet** (`push_ready`), **Basic push, no update yet** (`subs_ready`, normal for some models), **Polling only** (`polling`).
 
-**Ruling push updates out.** When troubleshooting an appliance problem, Settings → Devices & services → **Miele@LAN** → **Configure**, switch off **Push updates**. Home Assistant then registers nothing on the appliances and asks each one for its state itself: once a minute, and every 10 seconds while a programme runs. It applies to all appliances; saving reloads the integration. Leave it on otherwise.
+**Ruling push updates out.** When troubleshooting an appliance problem, Settings → Devices & services → **Miele@LAN** → **Configure**, switch off **Push updates**. Home Assistant then registers nothing on the appliances (and removes a registration it made before) and asks each one for its state itself: once a minute, and every 10 seconds while a programme runs. It applies to all appliances; saving reloads the integration. Leave it on otherwise.
 
 **"could not bind push listener on port 18082".** Another program on the Home Assistant host already uses that port. Free it, or switch off **Push updates** under **Configure**, then reload Miele@LAN.
 
