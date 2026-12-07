@@ -35,16 +35,22 @@ from . import enums
 from .extended_state import (
     EXTRACTOR_SPEED_LABELS,
     hob_zone_count,
+    is_dop1_dishwasher_extended_state,
     is_dop1_hood_extended_state,
     parse_dop1_hood_charcoal_filter_percent,
+    parse_dop1_dishwasher_energy_kwh,
+    parse_dop1_dishwasher_water_litres,
     parse_dop1_hood_grease_filter_percent,
     parse_hob_extended_state,
+    parse_dop1_washer_energy_kwh,
+    parse_dop1_washer_water_litres,
     parse_kmda7876_extractor_speed,
 )
 from .const import (
     COOLING_FAMILY,
     CYCLE_FAMILY,
     DISHWASHER_FAMILY,
+    DOP1_DISHWASHER_TYPES,
     HOB_FAMILY,
     LAUNDRY_FAMILY,
     NOTIFICATION_KEYS,
@@ -63,7 +69,7 @@ from .const import (
     parse_minutes_field as _minutes,
     remote_enable_slot,
 )
-from .coordinator import MieleLanCoordinator, MieleLanData, model_name
+from .coordinator import MieleLanCoordinator, MieleLanData, appliance_type, model_name
 from .dop2 import dos_container_field
 from .program_times import program_timestamps, stabilise
 from .entity import (
@@ -285,6 +291,26 @@ def _temp_or_none(temps: Any, idx: int, *, divisor: int = 100) -> int | float | 
     if not isinstance(v, int) or v in (-32768, -32767):
         return None
     return v / divisor if divisor > 1 else v
+
+
+def _energy_consumption(data: MieleLanData) -> float | None:
+    """Cycle energy in kWh from the appliance's ExtendedState layout.
+
+    The sensor only exists for a dishwasher or a washing machine on the old
+    protocol, see the two consumption gates on the coordinator.
+    """
+    extended = data.state.get("ExtendedState")
+    if appliance_type(data.ident) in DOP1_DISHWASHER_TYPES:
+        return parse_dop1_dishwasher_energy_kwh(extended)
+    return parse_dop1_washer_energy_kwh(extended)
+
+
+def _water_consumption(data: MieleLanData) -> float | None:
+    """Cycle water in litres, picked like `_energy_consumption`."""
+    extended = data.state.get("ExtendedState")
+    if appliance_type(data.ident) in DOP1_DISHWASHER_TYPES:
+        return parse_dop1_dishwasher_water_litres(extended)
+    return parse_dop1_washer_water_litres(extended)
 
 
 def _utcnow() -> _dt.datetime:
@@ -663,6 +689,49 @@ SENSOR_TYPES: tuple[MieleLanSensorDef, ...] = (
             value_fn=_gated(lambda s: s.get("SpinningSpeed")),
         ),
     ),
+    # Cycle energy and water consumption from the ExtendedState of a washer or
+    # a dishwasher. Gated (see washer_consumption_supported and
+    # dishwasher_consumption_supported): washing machines and dishwashers on
+    # the old protocol. Not status-gated on purpose: while the machine is
+    # on, the firmware keeps the finished cycle's totals until the next
+    # programme is selected, which is what a total_increasing sensor needs (a
+    # drop to a smaller value on the next cycle is read as a reset). Once the
+    # machine is switched off the blob is empty, MieleLanConsumptionSensor
+    # then keeps the last total so the Energy dashboard sees no unknown state.
+    # A dishwasher gets them only once its ExtendedState is in the layout
+    # these offsets come from (see _dishwasher_consumption_entities).
+    MieleLanSensorDef(
+        types=(MieleAppliance.WASHING_MACHINE, *DOP1_DISHWASHER_TYPES),
+        description=MieleLanSensorDescription(
+            key="energy_consumption",
+            translation_key="energy_consumption",
+            device_class=SensorDeviceClass.ENERGY,
+            native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+            state_class=SensorStateClass.TOTAL_INCREASING,
+            required_state_key="ExtendedState",
+            value_fn=lambda s: None,  # replaced by data_value_fn, which picks the layout
+            data_value_fn=_energy_consumption,
+        ),
+        supported_fn=lambda coord: (
+            coord.washer_consumption_supported or coord.dishwasher_consumption_supported
+        ),
+    ),
+    MieleLanSensorDef(
+        types=(MieleAppliance.WASHING_MACHINE, *DOP1_DISHWASHER_TYPES),
+        description=MieleLanSensorDescription(
+            key="water_consumption",
+            translation_key="water_consumption",
+            device_class=SensorDeviceClass.WATER,
+            native_unit_of_measurement=UnitOfVolume.LITERS,
+            state_class=SensorStateClass.TOTAL_INCREASING,
+            required_state_key="ExtendedState",
+            value_fn=lambda s: None,  # replaced by data_value_fn, which picks the layout
+            data_value_fn=_water_consumption,
+        ),
+        supported_fn=lambda coord: (
+            coord.washer_consumption_supported or coord.dishwasher_consumption_supported
+        ),
+    ),
     # --- Raw (diagnostic) siblings of gated cycle-family sensors -------------
     # These expose the firmware's last-cached value with no status gating —
     # off by default, available for debugging or for users who want the
@@ -851,6 +920,11 @@ SENSOR_TYPES: tuple[MieleLanSensorDef, ...] = (
         ),
         supported_fn=lambda coord: coord.hood_dop1_supported,
     ),
+)
+
+CONSUMPTION_KEYS = ("energy_consumption", "water_consumption")
+DISHWASHER_CONSUMPTION_SENSORS = tuple(
+    d for d in SENSOR_TYPES if d.description.key in CONSUMPTION_KEYS
 )
 
 
@@ -1302,6 +1376,8 @@ async def async_setup_entry(
                 n = int(key.rsplit("_", 1)[1])
                 if n not in temp_zones:
                     continue
+            if key in CONSUMPTION_KEYS and coord.dishwasher_consumption_supported:
+                continue
             rsk = d.description.required_state_key
             if rsk is not None and rsk not in state:
                 continue
@@ -1313,6 +1389,8 @@ async def async_setup_entry(
                 entities.append(MieleLanProgramSensor(coord, d.description))
             elif key in ("program_id_raw", "program_phase_raw"):
                 entities.append(MieleLanProgramRawSensor(coord, d.description))
+            elif key in CONSUMPTION_KEYS:
+                entities.append(MieleLanConsumptionSensor(coord, d.description))
             elif key in ("grease_filter", "charcoal_filter"):
                 entities.append(MieleLanHoodFilterSensor(coord, d.description))
             elif key == "finish_time":
@@ -1343,6 +1421,16 @@ async def async_setup_entry(
             add_entities_when_ready(
                 entry, coord, _notification_sensors, async_add_entities
             )
+        if coord.dishwasher_consumption_supported:
+            registered_consumption = _registered_dishwasher_consumption(hass, coord)
+            add_entities_when_ready(
+                entry,
+                coord,
+                lambda c, registered=registered_consumption: _dishwasher_consumption_sensors(
+                    c, registered
+                ),
+                async_add_entities,
+            )
         # Diagnostic push-mode sensor — applies to every appliance.
         entities.append(MieleLanPushStateSensor(coord))
         return entities
@@ -1367,6 +1455,42 @@ def _registered_device_context(
         and coord.device_type in d.types
         and registered(hass, coord, "sensor", d.description.key)
     )
+
+
+def _registered_dishwasher_consumption(
+    hass: HomeAssistant, coord: MieleLanCoordinator
+) -> frozenset[str]:
+    """Cycle counters the registry already knows on a dishwasher that is off.
+
+    Its ExtendedState is empty until it is switched on, so without this the
+    counters would not restore their last value until then. A blob in another
+    layout means the counters can never have a value, so they stay away.
+    """
+    state = coord.data.state if coord.data else {}
+    if state.get("ExtendedState", "") != "":
+        return frozenset()
+    return frozenset(
+        key for key in CONSUMPTION_KEYS if registered(hass, coord, "sensor", key)
+    )
+
+
+def _dishwasher_consumption_sensors(
+    coord: MieleLanCoordinator, registered: frozenset[str] = frozenset()
+) -> list[SensorEntity]:
+    """The dishwasher cycle counters, once the ExtendedState has their layout,
+    plus the `registered` ones, which keep their last value until then.
+
+    The app knows two dishwasher layouts and reads energy and water only from
+    the newer one. A dishwasher that is off sends an empty blob, so which one
+    it has is only known once it is switched on.
+    """
+    state = coord.data.state if coord.data else {}
+    layout = is_dop1_dishwasher_extended_state(state.get("ExtendedState"))
+    return [
+        MieleLanConsumptionSensor(coord, d.description)
+        for d in DISHWASHER_CONSUMPTION_SENSORS
+        if layout or d.description.key in registered
+    ]
 
 
 def _device_context_entity(
@@ -1486,6 +1610,37 @@ class MieleLanProgramTimeSensor(MieleLanEntity, SensorEntity):
             return self._last
         self._last = stabilise(self._last, value)
         return self._last
+
+
+class MieleLanConsumptionSensor(MieleLanSensor, RestoreSensor):
+    """Cycle energy or water total that outlives the appliance being switched off.
+
+    An appliance that is switched off reports an empty ExtendedState, which
+    would turn the sensor unknown. The Energy dashboard reports an error for
+    an unknown entity, and these appliances are off most of the day. The
+    sensor therefore keeps the last total it read, also across a restart. A
+    drop to a smaller value on the next cycle is read as a reset by the
+    total_increasing state class.
+    """
+
+    def __init__(
+        self, coordinator: MieleLanCoordinator, description: MieleLanSensorDescription
+    ) -> None:
+        super().__init__(coordinator, description)
+        self._last_value: float | None = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_sensor_data()
+        if last is not None and isinstance(last.native_value, (int, float)):
+            self._last_value = last.native_value
+
+    @property
+    def native_value(self) -> Any:
+        value = super().native_value
+        if value is not None:
+            self._last_value = value
+        return self._last_value
 
 
 class MieleLanHoodFilterSensor(MieleLanSensor, RestoreSensor):

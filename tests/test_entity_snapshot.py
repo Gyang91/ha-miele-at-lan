@@ -264,10 +264,22 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "state": generic_state(MieleAppliance.UNKNOWN),
         "late": late_data(MieleAppliance.UNKNOWN, 4),
     },
+    "model.g6992_dishwasher": scenario(
+        MieleAppliance.DISHWASHER, 2, model="G6992",
+        ExtendedState=_sample("g6992_dishwasher.json", "Automatic, 0.4 kWh and 3.8 l"),
+    ),
+    "model.g6865_dishwasher": scenario(
+        MieleAppliance.DISHWASHER, 2, model="G6865",
+        ExtendedState=_sample("g6992_dishwasher.json", "Automatic, 0.4 kWh and 3.8 l"),
+    ),
     # Identifies as an ordinary induction hob, see hob_extractor_speed_supported.
     "model.kmda7876_extractor": scenario(
         MieleAppliance.HOB_INDUCTION, 2, model="KMDA7876",
         ExtendedState=_sample("kmda7876_extractor.json", "level_2"),
+    ),
+    "model.wmv960_washer": scenario(
+        MieleAppliance.WASHING_MACHINE, 2, model="WMV960",
+        ExtendedState=_sample("wmv960_washer.json", "main wash, 1.4 kWh and 23 l"),
     ),
 }
 

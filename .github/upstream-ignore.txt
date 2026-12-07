@@ -35,7 +35,6 @@ ce1f9cd6f9d7b2fbd9980637f1fe57ec57f56e0b duplicate of fork b9d0ecc
 8ba79e75d081d42aec006047f52065d7718b5a4f ported by hand as fork 228bcfe
 
 # Not for this fork's appliances.
-f658cfbf015230a2e25f3a6eb8a71aab6e8c1eb2 WMV960/G6992 only; fork program_* sensors cover it
 188621a7cdd8f044b7890047bc2e66361b139c92 H6800BMX oven only
 aea14b6f5dadb800a3373e400ae29f547cf062fb dishwasher programme select
 
@@ -74,7 +73,6 @@ d29a1aa1d8325c19d1ed086a6add6c88381e7beb release v1.30.4
 41cb1aeabe4ef9f1084c449f4e359dfd863bef43 README (taken into the fork's README where it applies)
 8b8447940482f3c794f29e975d87b244a9671920 README (taken into the fork's README where it applies)
 eccff8477dfc8cd547c879cd990cbdd0ba64bf8d duplicate of fork e829376 (broader: also drops the stored token)
-3e8ec415b4df93352638387080ef9b6398536a30 builds on f658cfb, which the fork does not take
 
 # Added by the Upstream sync workflow.
 36cc1265d7d57915e5a25c613bc4b9c24b5a1b06 release v1.34.1
@@ -106,7 +104,6 @@ efb770e47d147c9264d6afb46f21a716896e5023 release v1.42.0
 d0c69ed0c843d09395d62574eb6119e63491f360 release v1.44.1
 63c1f79995eaf66addbd2ec7e22048a756bd6a21 wakes a sleeping dishwasher once per HA start; the fork never wakes for a background read and already skips 2/1585 while off
 ce57fa7f6fe926dee8354269a1575ddf4e3ceacb upstream release.yml only; the fork has its own release workflow (tests the release branch before merging and tagging)
-084c15981fb724af161ea14f60de9b1f8e121ad1 refactors the G6992 ExtendedState layout, which the fork declined (f658cfb)
 4ac3fde95a735d391faf74c98e9afc337f709863 duplicate of the fork's runtime.py (MieleLanRuntimeData / MieleLanConfigEntry, plus async_close and address_sources)
 e0b57529f02db45f3d7db1a9bf94dad135402ca2 folded into the 76f97f0 port (239ff33), whose tests needed it
 f3f5c45b01259f0b6a18e04182d25045c089fcb1 folded into the 76f97f0 port (239ff33), whose tests needed it

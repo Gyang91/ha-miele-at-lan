@@ -1495,6 +1495,12 @@
       "finish_time": {
         "name": "Endzeit"
       },
+      "energy_consumption": {
+        "name": "Energieverbrauch"
+      },
+      "water_consumption": {
+        "name": "Wasserverbrauch"
+      },
       "cavity_temperature": {
         "name": "Garraumtemperatur"
       },

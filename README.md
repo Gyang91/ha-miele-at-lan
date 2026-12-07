@@ -33,8 +33,8 @@ Fork of [tiehfood/ha-miele-at-lan](https://github.com/tiehfood/ha-miele-at-lan).
 |---|---|---|---|
 | **Oven** (incl. steam, combi, microwave) | H7560BP, H7164BP, DGC7860HCXL, DGM7440, … | status, program, phase, remaining/elapsed/start-in, program start/end time, progress, finish time, cavity & core temps, target & core-target, door, signals, light, hours of operation | stop, wake, power, light |
 | **Hob** | KM7576, KM7895 FL induction, induction + extractor | per-zone power (1..12 incl. ½ steps, boost/boost+, keep-warm), residual heat, timer, status | — |
-| **Dishwasher** | G7000 series, semi-pro/professional | status, program, phase, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, AutoDos, salt, rinse aid, lifetime energy & water ¹ | start / stop / pause / resume, wake, power |
-| **Washing machine** | WWG/WWV/WWI/WTV series | status, program, phase, spin speed, target temp, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, Smart Grid, TwinDos levels & Wash2Dry ¹, hours of operation | start / stop, wake, power ² |
+| **Dishwasher** | G7000 series, semi-pro/professional | status, program, phase, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, AutoDos, salt, rinse aid, lifetime energy & water ¹, energy & water per program ⁵ | start / stop / pause / resume, wake, power |
+| **Washing machine** | WWG/WWV/WWI/WTV series | status, program, phase, spin speed, target temp, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, Smart Grid, TwinDos levels & Wash2Dry ¹, energy & water per program ⁵, hours of operation | start / stop, wake, power ² |
 | **Tumble dryer** | TWC/TWV/TMV series | status, program, phase, drying step, remaining/elapsed/start-in, program start/end time, progress, finish time, door, signals, Smart Grid, Wash2Dry, energy per program & lifetime ¹, hours of operation | start / stop, wake, power ² |
 | **Fridge / freezer / fridge-freezer** | KF 7772 B, K 7000, KFN, KFNS, … | per-zone current & target temp, per-zone door, SuperCool, SuperFreeze, failure | — (see [Limitations](#limitations)) |
 | **Wine cabinet** | KWT 6000, KWNS, KWTUS, wine + freezer | per-zone temp, per-zone door, light state | — (see [Limitations](#limitations)) |
@@ -48,6 +48,7 @@ Diagnostic entities (raw enums, WLAN info, push state, firmware version) are cre
 2. DOP2 leaf `2/1586`. Washers, washer-dryers and dryers get **Power** once they have answered the DOP2 device read (`2/1585`), so the first time it can take until the appliance is next switched on; after that they keep it across restarts. Those without DOP2 (the older protocol, the newer W2/T2 machines, EK057 washers such as a WWI860) get none. Tested on an EK037 dryer and (upstream) a WTR870 washer-dryer: off within a second; on via wake-and-retry. Switching on an appliance in deep standby keeps trying for about 45 seconds, in rare cases a little over a minute; one press is enough.
 3. Legacy Dop1 protocol, used for hoods reporting `ProtocolVersion 2`, as the official Miele app does. **Grease filter** and **Charcoal filter** show in % how much of the hood's own operating-hour limit each filter has used, and can go above 100 % when a filter is overdue; the 0–4 saturation grades appear only on hoods that report them. Hoods reporting 3/4 keep the read-only fan step and the light, and get a power switch instead.
 4. Only for hoods reporting `ProtocolVersion 3/4`. On Dop1 hoods the fan entity covers on/off, and GLOBAL_USER_REQ (the switch's fallback) answers HTTP 404.
+5. Older washing machines and dishwashers on the old protocol (`ProtocolVersion 2`), which have no lifetime totals: **Energy consumption** (kWh) and **Water consumption** (L) of the current or last programme (checked on a WMV960 washer and a G6992 dishwasher). They are `total_increasing`, so they can go on the Energy dashboard: each new programme counts as a reset. While the appliance is off they keep their last value, also across a Home Assistant restart. A dishwasher gets them once it is first switched on, and only if it reports the layout they are read from. Washer-dryers and tumble dryers of that generation do not report their use.
 
 ### Integrated extractor speed (KMDA7876)
 
@@ -149,7 +150,7 @@ Add `sensor.my_washer_program_end` to a dashboard (e.g. a Tile card). It shows t
 
 ### Add the dryer to the Energy dashboard
 
-**Settings → Dashboards → Energy → Individual devices → Add device** → `sensor.my_dryer_lifetime_energy_consumption`. Only for appliances that report the counter (see [Supported appliances](#supported-appliances), footnote 1).
+**Settings → Dashboards → Energy → Individual devices → Add device** → `sensor.my_dryer_lifetime_energy_consumption`. Only for appliances that report the counter (see [Supported appliances](#supported-appliances), footnote 1). For an older washer or dishwasher, add its **Energy consumption** sensor the same way, and its **Water consumption** under **Water consumption** (footnote 5).
 
 ### Switch the dryer off after it has finished
 
