@@ -1,5 +1,82 @@
 # Changelog
 
+## [1.27.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.26.2...v1.27.0) (2026-12-07)
+
+
+### Features
+
+* **hood:** Show grease and charcoal filter saturation from the hood's own counters ([41d6957](https://github.com/Gyang91/ha-miele-at-lan/commit/41d6957d1585b735efad41d8c93ee7eff5c54d3e))
+* **number:** Add target temperature for ovens ([2188dd5](https://github.com/Gyang91/ha-miele-at-lan/commit/2188dd530d0cf4023ca3db6cc76c4e791db6db86))
+* **options:** Add a switch to run without push updates, polling only ([5f41446](https://github.com/Gyang91/ha-miele-at-lan/commit/5f41446fba6657225ffb45f11d70f69577252598))
+* **sensor:** Add dishwasher notification text and event from DOP2 2/131 ([3b12b87](https://github.com/Gyang91/ha-miele-at-lan/commit/3b12b87f9cb7bf71bdaae08e684b68063abd1e3c))
+* **sensor:** Energy and water per programme on old-protocol washers and dishwashers ([cecae08](https://github.com/Gyang91/ha-miele-at-lan/commit/cecae082d60505d3d3946e57690898bfdd6c9f6b))
+* **sensor:** Name every oven, microwave and steam oven programme phase from the app ([392a7d2](https://github.com/Gyang91/ha-miele-at-lan/commit/392a7d2c6847343817f0dd14b99c4f717cf1331b))
+* **sensor:** Show the energy and water forecast of the selected programme ([915326c](https://github.com/Gyang91/ha-miele-at-lan/commit/915326c53b28a23b2db497bfa8e53f5f01864d29))
+* **setup:** Add an appliance that comes back without reloading the household ([94f5934](https://github.com/Gyang91/ha-miele-at-lan/commit/94f59345f4009f221932e19f59e5f69fc71eadd0))
+* **setup:** Bring back appliances that setup missed without a manual reload ([39d78c0](https://github.com/Gyang91/ha-miele-at-lan/commit/39d78c0fbb8ef1b235e4e06145bc7e2c304738c1))
+* **setup:** Name a wrong appliance clock when it refuses the signed request ([7aedb16](https://github.com/Gyang91/ha-miele-at-lan/commit/7aedb162c0614aca4d3266d4202a551449f5fea2))
+* **switch:** Give washing machines and dryers the Power switch ([650bef3](https://github.com/Gyang91/ha-miele-at-lan/commit/650bef359e194a0c590209b81e02aaba720b4cb9))
+
+
+### Bug Fixes
+
+* **api:** Show a readable reason when the appliance refuses wake or light commands ([a56d1e8](https://github.com/Gyang91/ha-miele-at-lan/commit/a56d1e8034030cfcd854112576eef4c052d15420))
+* **button:** Allow Start on a washer or dryer with a delay set at the panel ([e8a19de](https://github.com/Gyang91/ha-miele-at-lan/commit/e8a19de60cc150046ef885d463e60abb6e2e3421))
+* **button:** Drop the Wake button from dish warmers ([02e6110](https://github.com/Gyang91/ha-miele-at-lan/commit/02e61105e3ad37b0c0e0ca0481825643979654f0))
+* **config-flow:** Describe the no-appliances error for the key form ([c86a9fd](https://github.com/Gyang91/ha-miele-at-lan/commit/c86a9fd64565a09d34977ee98bdc0825869ed568))
+* **config-flow:** Say that a listed appliance has its own field instead of calling the line malformed ([006f332](https://github.com/Gyang91/ha-miele-at-lan/commit/006f33273990fc81f358df2e9c8e2d399670b08f))
+* **config-flow:** Stop storing the unused refresh token so a login without one no longer aborts ([a911e13](https://github.com/Gyang91/ha-miele-at-lan/commit/a911e13526089ba70e55aa09bd5884baf09f960b))
+* **config-flow:** Strip spaces from pasted group id and key ([8359c66](https://github.com/Gyang91/ha-miele-at-lan/commit/8359c66f1d7cdf539b6fd84c45822e0a3071a352))
+* **coordinator:** Keep a push that arrives while a poll is in flight ([3c2d396](https://github.com/Gyang91/ha-miele-at-lan/commit/3c2d396104ed933ab25271eca844231f8ce0d681))
+* **coordinator:** Keep fridges, freezers and wine cabinets on the slow poll ([be476bb](https://github.com/Gyang91/ha-miele-at-lan/commit/be476bbb91fb2a5d5f7fd7d522b5760e644b9e7c))
+* **coordinator:** Stop counting /Ident pushes as state updates ([486ba7b](https://github.com/Gyang91/ha-miele-at-lan/commit/486ba7b992d326c66aaecd3abea706f468af5be5))
+* **coordinator:** Stop re-reading a failing hood filter on every poll ([82bda04](https://github.com/Gyang91/ha-miele-at-lan/commit/82bda041f5a78d1ca17994b760069e7462bfe030))
+* **coordinator:** Stop re-reading a failing Wi-Fi status on every poll ([29e3e53](https://github.com/Gyang91/ha-miele-at-lan/commit/29e3e531d4c385731fbe5d07e852bcc94d95a393))
+* **dishwasher:** Name 35 more programmes the app knows, regional and older ones ([4b11793](https://github.com/Gyang91/ha-miele-at-lan/commit/4b117937144635ab4a40242a17eb23c96e9f821c))
+* **dishwasher:** Name the North American G7000 programmes ([d6a3bbd](https://github.com/Gyang91/ha-miele-at-lan/commit/d6a3bbd258f593501f7eaab2772558bb70248d5a))
+* **entities:** Create no TwinDos entities on tumble dryers ([02e0b57](https://github.com/Gyang91/ha-miele-at-lan/commit/02e0b5776329a3fc1024dedf637f2830d2e0d3ad))
+* **entities:** Log why a value could not be read instead of hiding the error ([747188e](https://github.com/Gyang91/ha-miele-at-lan/commit/747188e73c25a817c27989cb48492d71ce04b1f0))
+* **entities:** Treat the reserved Status 0 like a missing status ([74346f3](https://github.com/Gyang91/ha-miele-at-lan/commit/74346f3674dff7d7230c99863db035776da2cae5))
+* **hob:** Drop the extractor fan that cannot be switched, keep the speed sensor ([c122560](https://github.com/Gyang91/ha-miele-at-lan/commit/c1225608cb84e678e7cc379e27f17d3e68d38c00))
+* **options:** Describe what the push updates switch is for ([f2f12e8](https://github.com/Gyang91/ha-miele-at-lan/commit/f2f12e893dabf38b8b0a9df7cfe3422bfc6b5db6))
+* **oven:** Cavity and core temperature from ExtendedState on old-protocol ovens ([68a6715](https://github.com/Gyang91/ha-miele-at-lan/commit/68a67153b8eaccdf0b7922e6a3c8047d3c8ef6bd))
+* **oven:** End a timed programme with the stop the oven offers ([43d259e](https://github.com/Gyang91/ha-miele-at-lan/commit/43d259e4321cdf38a2e7a92f272f16ba3c1bb8f6))
+* **repairs:** Name the appliance in the setup repair issue and raise it only when it helps ([1784a10](https://github.com/Gyang91/ha-miele-at-lan/commit/1784a1053968ee43e1fd06917764cd465be22c11))
+* **sensor:** Give appliances of an unmapped type the sensors every appliance has ([728ac43](https://github.com/Gyang91/ha-miele-at-lan/commit/728ac439aba9e5f0dea5a0172e68956c99407b73))
+* **sensor:** Keep lifetime energy and water after a restart while the washer sleeps ([6e9df66](https://github.com/Gyang91/ha-miele-at-lan/commit/6e9df66059a9a3eaed82213b95f0b653fd242423))
+* **sensor:** Keep the forecast sensors after a restart while the appliance sleeps ([f7bd98c](https://github.com/Gyang91/ha-miele-at-lan/commit/f7bd98c0f187386f98dbd9c4ce6c12d98650eddd))
+* **sensor:** Name oven and dishwasher programmes by protocol generation, as the app does ([5b6d6cd](https://github.com/Gyang91/ha-miele-at-lan/commit/5b6d6cdd7401fcf06d9d7bdbdc387db9febeaa84))
+* **sensor:** Name washer and dryer programmes by protocol generation, as the app does ([4ab8a9a](https://github.com/Gyang91/ha-miele-at-lan/commit/4ab8a9a3101bab1b2efa555c2e30d7c5abd7b32a))
+* **setup:** Hint at other households even when another entry is set up for them ([e559400](https://github.com/Gyang91/ha-miele-at-lan/commit/e5594008dda261c59c477731bd64d61c968b5fc5))
+* **setup:** Hint at other households on the LAN instead of guessing per appliance ([88d3907](https://github.com/Gyang91/ha-miele-at-lan/commit/88d3907e89ef015d27c6fa5e644274072587f03b))
+* **setup:** Release the listener and clients when setup fails or is cancelled ([a1978f6](https://github.com/Gyang91/ha-miele-at-lan/commit/a1978f62451a133bfabf3bf43bc1f265582bbc1b))
+* **setup:** Remove push registrations faster when the integration is deleted ([d220657](https://github.com/Gyang91/ha-miele-at-lan/commit/d220657189c56ed74779473255ec5617dd702c8d))
+* **setup:** Retry setup when no appliance answers at startup ([263778b](https://github.com/Gyang91/ha-miele-at-lan/commit/263778b8b0a24dde14da69681df54de71ce3011e))
+* **setup:** Say to reload after switching off push for a busy port ([d270095](https://github.com/Gyang91/ha-miele-at-lan/commit/d270095fb976aca631a85a4f1b16d5f8547657b9))
+* **setup:** Set up appliances that only have a static IP ([e0ecb21](https://github.com/Gyang91/ha-miele-at-lan/commit/e0ecb211e4f4cb80ac30e8687349854ee10ad68e))
+* **setup:** Tell the user how to free a busy push listener port ([6e6ea7a](https://github.com/Gyang91/ha-miele-at-lan/commit/6e6ea7a93108b213325c2027a27bd2be86c54219))
+* **setup:** Withdraw the network announcement when the listener port cannot be bound ([f4fa5ca](https://github.com/Gyang91/ha-miele-at-lan/commit/f4fa5ca71c5e1f69cba7b4b2f41d27ae5655a702))
+* **switch:** Keep trying to switch an appliance on for as long as the app does ([2182cda](https://github.com/Gyang91/ha-miele-at-lan/commit/2182cda27207cc75c5ae68e0a547498880fad647))
+* **switch:** Show an error when an older dish warmer or coffee machine refuses the power command ([f0577a6](https://github.com/Gyang91/ha-miele-at-lan/commit/f0577a661a0cda33cd0429f7a8f1bfa801931336))
+* **tools:** Reject group id and key that are not hex before sending ([3684c86](https://github.com/Gyang91/ha-miele-at-lan/commit/3684c86c050cfe40bb202a94950fc380be729ece))
+* **transport:** Build the signed Date header independent of the system locale ([93c1df3](https://github.com/Gyang91/ha-miele-at-lan/commit/93c1df315d2dc4a157e0dfbdbc441375b4aa22ae))
+* **transport:** Report an answer that cannot be decrypted as a parse error ([e39454b](https://github.com/Gyang91/ha-miele-at-lan/commit/e39454b99f415cf33fb737be5c48dc79b7a91003))
+* **transport:** Sign with the appliance's own time when its clock runs ahead ([b4c74e7](https://github.com/Gyang91/ha-miele-at-lan/commit/b4c74e77acbb3794b334db33ec3c0b5bc3d4cbbf))
+* **transport:** Trust the appliance's time only once a request signed with it is accepted ([b59553f](https://github.com/Gyang91/ha-miele-at-lan/commit/b59553fa062d59605a0ee14aac402e1f076d40b8))
+
+
+### Code Refactoring
+
+* **api:** Map network failures of every command in one place ([cad7d19](https://github.com/Gyang91/ha-miele-at-lan/commit/cad7d19a59ecc41050206f6196b1b8aa33e8677a))
+* **api:** Send unwrapped requests through a public client method instead of the raw escape hatch ([0707039](https://github.com/Gyang91/ha-miele-at-lan/commit/07070397a9a802d541bc656362338244ff24d95a))
+* **coordinator:** Keep polled /State in the shape the appliance sends ([0d49a29](https://github.com/Gyang91/ha-miele-at-lan/commit/0d49a2971e10a1c6f0cabd69018fbdbcb8549982))
+* **entity:** Build unique ids and look up registered entities in one place ([6360105](https://github.com/Gyang91/ha-miele-at-lan/commit/6360105dc946f30c2a9f3ebfeed2963a71edc01e))
+* Remove unused imports ([17e9dfb](https://github.com/Gyang91/ha-miele-at-lan/commit/17e9dfbb043b0cd05be478698e0f080b40e654a3))
+* **sensor:** Gate cycle sensors through one helper ([2200588](https://github.com/Gyang91/ha-miele-at-lan/commit/22005883f066d78ac03bb5dbade8a1e183078d8e))
+* **sensor:** Read the program start and end time from the sensor module's clock ([0c0cc73](https://github.com/Gyang91/ha-miele-at-lan/commit/0c0cc7344a3f1e51a043c32b481166b5e6905ca2))
+* **sensor:** Remove programme tables and texts no appliance can reach ([0d6342a](https://github.com/Gyang91/ha-miele-at-lan/commit/0d6342a90eebd5e2c87c9b867a7e480598a0cce9))
+* **transport:** Sign and send requests without the asyncmiele library and accept any device listing object ([af9d533](https://github.com/Gyang91/ha-miele-at-lan/commit/af9d53332b3e44793945cc1af805fffa80e18269))
+
 ## [1.26.2](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.26.1...v1.26.2) (2026-12-07)
 
 
