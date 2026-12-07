@@ -104,3 +104,4 @@ efb770e47d147c9264d6afb46f21a716896e5023 release v1.42.0
 971c1a8a88873b8f24cb70c90c35cc360e79343c release v1.43.1
 45375ac4aaa3fc47eed2d1c596603cc130310689 release v1.44.0
 d0c69ed0c843d09395d62574eb6119e63491f360 release v1.44.1
+63c1f79995eaf66addbd2ec7e22048a756bd6a21 wakes a sleeping dishwasher once per HA start; the fork never wakes for a background read and already skips 2/1585 while off
