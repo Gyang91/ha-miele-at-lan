@@ -405,3 +405,54 @@ def parse_dop1_dishwasher_water_litres(hex_str: str | None) -> float | None:
     """
     value = _dop1_dishwasher_u16(hex_str, DOP1_DISHWASHER_WATER_OFFSET)
     return None if value is None else value / 10
+
+
+# The app reads the cavity temperature (TemperaturAnzeigeGarraum) and the food
+# probe (TemperaturKern) from the ExtendedState of every DOP1 oven, without a
+# model check (TemperatureSource in Miele.Modules.Oven's DOP1 sources). Both
+# are big-endian s16 in hundredths of a degree, -32768 and -32767 mean empty.
+#
+# The offsets were verified on a H6800BMX oven (XKM3100W, firmware 02.72),
+# 2026-11-03. Its /State.Temperature stays at the -32768 sentinel, while bytes
+# 45-46 of its 49 byte ExtendedState followed the Miele app from 27 C up to
+# the 30 C and 100 C targets and stopped there. While the oven is off they
+# hold -32768.
+#
+# The food probe follows in bytes 47-48. It matched the oven display at 21,
+# 22, 23, 24, 26 and 27 C on the Auto roasting programme and holds -32768
+# while no probe is plugged in. The probe target is not in the blob, and
+# /State.Temperature[1] and TargetTemperature[1] stay empty.
+DOP1_OVEN_EXTENDED_STATE_MIN_LENGTH = 49
+DOP1_OVEN_CAVITY_TEMPERATURE_OFFSET = 45
+DOP1_OVEN_CORE_TEMPERATURE_OFFSET = 47
+
+
+def _parse_dop1_oven_temperature(hex_str: str | None, offset: int) -> float | None:
+    if not isinstance(hex_str, str):
+        return None
+    try:
+        payload = bytes.fromhex(hex_str)
+    except ValueError:
+        return None
+    if len(payload) < DOP1_OVEN_EXTENDED_STATE_MIN_LENGTH:
+        return None
+    raw = int.from_bytes(payload[offset:offset + 2], "big", signed=True)
+    return None if raw in (-32768, -32767) else raw / 100
+
+
+def parse_dop1_oven_cavity_temperature(hex_str: str | None) -> float | None:
+    """Read the protocol-2 oven cavity temperature in degrees Celsius.
+
+    Returns None for the empty sentinels. The caller must gate this layout
+    by appliance family and protocol.
+    """
+    return _parse_dop1_oven_temperature(hex_str, DOP1_OVEN_CAVITY_TEMPERATURE_OFFSET)
+
+
+def parse_dop1_oven_core_temperature(hex_str: str | None) -> float | None:
+    """Read the protocol-2 oven food probe temperature in degrees Celsius.
+
+    Returns None while no probe is plugged in (the empty sentinels). The
+    caller must gate this layout by appliance family and protocol.
+    """
+    return _parse_dop1_oven_temperature(hex_str, DOP1_OVEN_CORE_TEMPERATURE_OFFSET)

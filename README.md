@@ -181,7 +181,8 @@ Start needs remote control enabled on the appliance, and is refused while mobile
 
 - **Fridges, freezers and wine cabinets are read-only.** K7000/EasyControl firmware (XKM `EK057*`) has no LAN write path; every PUT/POST returns HTTP 403 (verified on a KF 7772 B). The Miele app writes via a device-initiated cloud WebSocket. [Miele's documentation](https://www.miele.de/support/customer-assistance/app-1199/alle_kategorien/mobilecontrol_und_mobilestart-132299522827): MobileStart is permanently on and not togglable on cooling appliances. State changes still arrive in real time via push.
 - **Washers with an EK057 module (firmware 08.x)** expose no DOP2 at all (no `DOP2` resource, every leaf 404). Without DOP2: no TwinDos levels, no energy/water, no Wash2Dry, no power switch. Over `/State` they accept `{"DeviceAction": 2}` but stay off, and refuse `{"DeviceAction": 3}` with HTTP 400. Tested on a WWI860.
-- **Energy and water** need DOP2 `2/1585` or a model-specific `/State.ExtendedState`.
+- **Energy and water** need DOP2 `2/1585` or, on old-protocol washing machines and dishwashers, `/State.ExtendedState` (footnote 5).
+- **Ovens on the old protocol** that report no cavity or core temperature in `/State` get them from `/State.ExtendedState`, as the Miele app does (checked on a H6800BMX). A H6800BMX gets no light entity: it always reports the light off and refuses to switch it.
 - **No reliable program selection.** Start runs the program chosen on the panel. The experimental `miele_lan.select_program` service (**Select programme (experimental)**) writes a program number to DOP2 `2/1577`, the way the Miele app does, but never starts it. It returns the HTTP status and the leaf before and after, so you can see whether your appliance accepts it.
 - **No firmware update trigger.** `/Update/` is read-only.
 - **`Mobile Controllable`** must be enabled on the panel for writes to cycle appliances (oven, dishwasher, washer, dryer).
