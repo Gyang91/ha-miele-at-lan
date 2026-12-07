@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Cherry-pick the pending upstream commits that apply cleanly onto the
+# Cherry-pick the pending upstream commits that apply cleanly (and pass PICK_TEST) onto the
 # current branch (started from the fork's main). Used by upstream-sync.yml.
 #
 # Usage: upstream-pick.sh <fork-ref> <upstream-ref> <upstream-url>
+#
+# PICK_TEST, if set, is a command run after each pick (for example
+# "pytest tests/ -q -x"); a pick that makes it fail is undone.
 #
 # Pending means what the Upstream watch lists: no commit with the same
 # patch-id on the fork, no "(cherry picked from commit <sha>)" trailer naming
@@ -12,11 +15,14 @@
 #   .github/upstream-ignore.txt instead.
 # - README.md and .github/workflows/ changes are left out of every pick: the
 #   fork has its own README, and GITHUB_TOKEN cannot push workflow changes.
-# - A commit that does not apply cleanly is skipped and stays pending, and so
-#   is every pending commit after it: a later commit can depend on the one
-#   skipped without touching the same files, and the tests need not notice
-#   (upstream 93def47 imported a name that only the skipped b25464b adds).
-#   Picking stops at the first conflict; the rest waits for a manual port.
+# - A commit that does not apply cleanly is skipped and stays pending for a
+#   manual port; picking goes on with the next one.
+# - A later commit can depend on a skipped one without touching the same
+#   files (upstream 93def47 imported a name that only the skipped b25464b
+#   adds). So each pick is tested on its own with PICK_TEST, and a pick that
+#   fails it is undone and stays pending too. Picking used to stop at the
+#   first conflict instead, which left everything after one conflicting
+#   commit waiting (about 80 commits behind 964e636 in December 2026).
 # Writes picked.md and skipped.md (Markdown lists) in the current directory.
 set -euo pipefail
 
@@ -37,7 +43,6 @@ KEEP_FORK=(README.md .github/workflows)
 : >picked.md
 : >skipped.md
 : >ignored.txt
-blocked=""
 
 while read -r sha; do
   grep -qx "$sha" taken.txt && continue
@@ -53,23 +58,10 @@ while read -r sha; do
       ;;
   esac
 
-  if [ -n "$blocked" ]; then
-    # Files outside README.md and .github/workflows/, the ones a pick keeps.
-    code=$(git diff-tree --no-commit-id --name-only -r "$sha" -- . \
-      ':!README.md' ':!.github/workflows')
-    if [ -n "$code" ]; then
-      echo "$line (waits for \`$blocked\`, which does not apply cleanly)" >>skipped.md
-    else
-      echo "$sha README or workflows only: the fork keeps its own" >>ignored.txt
-    fi
-    continue
-  fi
-
   if ! git cherry-pick --no-commit "$sha" >/dev/null 2>&1; then
     git reset -q --hard HEAD
     git cherry-pick --quit 2>/dev/null || true
     echo "$line (does not apply cleanly)" >>skipped.md
-    blocked=$(git rev-parse --short "$sha")
     continue
   fi
 
@@ -103,6 +95,12 @@ while read -r sha; do
     --date="$(git show -s --format=%aI "$sha")" \
     -F msg.txt
   rm -f msg.txt
+  if [ -n "${PICK_TEST:-}" ] && ! bash -c "$PICK_TEST" >pick-test.log 2>&1; then
+    tail -n 20 pick-test.log
+    git reset -q --hard HEAD~1
+    echo "$line (applies, but fails the tests on this fork)" >>skipped.md
+    continue
+  fi
   echo "$line" >>picked.md
 done < <(git cherry "$FORK" "$UPSTREAM" | sed -n 's/^+ //p')
 
@@ -115,4 +113,4 @@ if [ -s ignored.txt ]; then
   git add "$IGNORE"
   git commit -q --no-verify -m "ci: Ignore upstream release and README-only commits"
 fi
-rm -f taken.txt ignored.txt
+rm -f taken.txt ignored.txt pick-test.log
