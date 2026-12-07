@@ -41,6 +41,8 @@ from .extended_state import (
     parse_dop1_dishwasher_energy_kwh,
     parse_dop1_dishwasher_water_litres,
     parse_dop1_hood_grease_filter_percent,
+    parse_dop1_oven_cavity_temperature,
+    parse_dop1_oven_core_temperature,
     parse_hob_extended_state,
     parse_dop1_washer_energy_kwh,
     parse_dop1_washer_water_litres,
@@ -293,6 +295,34 @@ def _temp_or_none(temps: Any, idx: int, *, divisor: int = 100) -> int | float | 
     return v / divisor if divisor > 1 else v
 
 
+def _oven_cavity_temperature(data: MieleLanData) -> int | float | None:
+    """/State.Temperature first, then the protocol-2 oven ExtendedState layout.
+
+    A protocol-2 oven can report the -32768 sentinel in /State.Temperature
+    while the cavity temperature is in its ExtendedState, where the app reads
+    it. Newer protocols do not use that layout, so they do not fall back.
+    """
+    value = _temp_or_none(data.state.get("Temperature"), 0)
+    if value is not None:
+        return value
+    if str((data.ident or {}).get("protocol_version")) != "2":
+        return None
+    return parse_dop1_oven_cavity_temperature(data.state.get("ExtendedState"))
+
+
+def _oven_core_temperature(data: MieleLanData) -> int | float | None:
+    """/State.Temperature[1] first, then the protocol-2 oven food probe in ExtendedState.
+
+    Same protocol gate as the cavity temperature.
+    """
+    value = _temp_or_none(data.state.get("Temperature"), 1)
+    if value is not None:
+        return value
+    if str((data.ident or {}).get("protocol_version")) != "2":
+        return None
+    return parse_dop1_oven_core_temperature(data.state.get("ExtendedState"))
+
+
 def _energy_consumption(data: MieleLanData) -> float | None:
     """Cycle energy in kWh from the appliance's ExtendedState layout.
 
@@ -525,6 +555,7 @@ SENSOR_TYPES: tuple[MieleLanSensorDef, ...] = (
             native_unit_of_measurement=UnitOfTemperature.CELSIUS,
             state_class=SensorStateClass.MEASUREMENT,
             value_fn=lambda s: _temp_or_none(s.get("Temperature"), 0),
+            data_value_fn=_oven_cavity_temperature,
         ),
     ),
     MieleLanSensorDef(
@@ -536,6 +567,7 @@ SENSOR_TYPES: tuple[MieleLanSensorDef, ...] = (
             native_unit_of_measurement=UnitOfTemperature.CELSIUS,
             state_class=SensorStateClass.MEASUREMENT,
             value_fn=lambda s: _temp_or_none(s.get("Temperature"), 1),
+            data_value_fn=_oven_core_temperature,
         ),
     ),
     # TargetTemperature[0] is also the wash-cycle target on laundry appliances

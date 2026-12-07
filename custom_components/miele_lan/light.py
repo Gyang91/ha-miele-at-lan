@@ -27,7 +27,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import LIGHTABLE_FAMILY
-from .coordinator import MieleLanCoordinator
+from .coordinator import MieleLanCoordinator, model_name
 from .entity import MieleLanEntity, async_setup_appliance_entities
 from .runtime import MieleLanConfigEntry
 from .extended_state import (
@@ -39,6 +39,18 @@ from .extended_state import (
 _LOGGER = logging.getLogger(__name__)
 
 
+# Models that report /State.Light = 0 in every state and answer a Light write
+# with HTTP 403. A H6800BMX kept 0 with the lamp on, the door open and the oven
+# running, its cloud state has no `light` field and the cloud `light` action
+# list is empty. A light entity for these would never show a state.
+_NO_LIGHT_STATE_MODELS = frozenset({"H6800BMX"})
+
+
+def _light_is_dead(data: Any) -> bool:
+    model = model_name(data.ident)
+    return model in _NO_LIGHT_STATE_MODELS and data.state.get("Light") == 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: MieleLanConfigEntry,
@@ -46,7 +58,8 @@ async def async_setup_entry(
 ) -> None:
     def _entities(coord: MieleLanCoordinator) -> list[MieleLanLight]:
         if coord.device_type in LIGHTABLE_FAMILY and "Light" in coord.data.state:
-            return [MieleLanLight(coord)]
+            if not _light_is_dead(coord.data):
+                return [MieleLanLight(coord)]
         return []
 
     async_setup_appliance_entities(hass, entry, async_add_entities, _entities)

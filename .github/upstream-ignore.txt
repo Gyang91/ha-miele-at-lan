@@ -35,7 +35,6 @@ ce1f9cd6f9d7b2fbd9980637f1fe57ec57f56e0b duplicate of fork b9d0ecc
 8ba79e75d081d42aec006047f52065d7718b5a4f ported by hand as fork 228bcfe
 
 # Not for this fork's appliances.
-188621a7cdd8f044b7890047bc2e66361b139c92 H6800BMX oven only
 aea14b6f5dadb800a3373e400ae29f547cf062fb dishwasher programme select
 
 # Reviewed 2026-11-16.

@@ -272,6 +272,25 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         MieleAppliance.DISHWASHER, 2, model="G6865",
         ExtendedState=_sample("g6992_dishwasher.json", "Automatic, 0.4 kWh and 3.8 l"),
     ),
+    # Device type 13 as the captures' ExtendedState header (0x0D) says;
+    # ProgramIDs 4 and 2 are the ones the oven reported for Fan plus and
+    # Auto roast (test_oven_program_id.py).
+    "model.h6800bmx_oven": scenario(
+        MieleAppliance.OVEN_MICROWAVE, 2, model="H6800BMX",
+        ProgramID=4,
+        Temperature=[SENTINEL] * 3,
+        TargetTemperature=[10000, SENTINEL, SENTINEL],
+        Light=0,
+        ExtendedState=_sample("h6800bmx_oven.json", "heating toward target, 72.25 C"),
+    ),
+    "model.h6800bmx_oven_probe": scenario(
+        MieleAppliance.OVEN_MICROWAVE, 2, model="H6800BMX",
+        ProgramID=2,
+        Temperature=[SENTINEL] * 3,
+        TargetTemperature=[18000, 6000, SENTINEL],
+        Light=0,
+        ExtendedState=_sample("h6800bmx_oven_probe.json", "Auto roasting, probe 26 C on the display"),
+    ),
     # Identifies as an ordinary induction hob, see hob_extractor_speed_supported.
     "model.kmda7876_extractor": scenario(
         MieleAppliance.HOB_INDUCTION, 2, model="KMDA7876",
