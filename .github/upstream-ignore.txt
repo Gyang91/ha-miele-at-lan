@@ -108,3 +108,5 @@ d0c69ed0c843d09395d62574eb6119e63491f360 release v1.44.1
 ce57fa7f6fe926dee8354269a1575ddf4e3ceacb upstream release.yml only; the fork has its own release workflow (tests the release branch before merging and tagging)
 084c15981fb724af161ea14f60de9b1f8e121ad1 refactors the G6992 ExtendedState layout, which the fork declined (f658cfb)
 4ac3fde95a735d391faf74c98e9afc337f709863 duplicate of the fork's runtime.py (MieleLanRuntimeData / MieleLanConfigEntry, plus async_close and address_sources)
+e0b57529f02db45f3d7db1a9bf94dad135402ca2 folded into the 76f97f0 port (239ff33), whose tests needed it
+f3f5c45b01259f0b6a18e04182d25045c089fcb1 folded into the 76f97f0 port (239ff33), whose tests needed it
