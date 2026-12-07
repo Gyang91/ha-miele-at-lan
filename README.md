@@ -211,6 +211,8 @@ Nothing listed: the network drops multicast. Usual causes: IGMP snooping without
 
 **Ruling push updates out.** When troubleshooting an appliance problem, Settings → Devices & services → **Miele@LAN** → **Configure**, switch off **Push updates**. Home Assistant then registers nothing on the appliances and asks each one for its state itself: once a minute, and every 10 seconds while a programme runs. It applies to all appliances; saving reloads the integration. Leave it on otherwise.
 
+**"could not bind push listener on port 18082".** Another program on the Home Assistant host already uses that port. Free it, or switch off **Push updates** under **Configure**, then reload Miele@LAN.
+
 **`HTTP error 403` on writes.** `Mobile Controllable` is off on the panel. Cooling appliances always answer 403 (see [Limitations](#limitations)).
 
 **Debug logs:**
