@@ -11,3 +11,17 @@ commits = ["39444c5cbb7be1446ba7d5cda362e3fd0cf0663b"]
 paths = ['''^custom_components/miele_lan/binary_sensor\.py$''']
 regexTarget = "line"
 regexes = ['''(?:translation_)?key="twindos_[12]_empty"''']
+
+[[rules.allowlists]]
+description = "Entity snapshot: translation keys are entity names, not secrets"
+condition = "AND"
+paths = ['''^tests/snapshots/entities\.json$''']
+regexTarget = "match"
+regexes = ['''translation_key": "[a-z0-9_]+"''']
+
+[[rules.allowlists]]
+description = "Provisioning tests: a dummy group key made of a repeated hex counting pattern"
+condition = "AND"
+paths = ['''^tests/test_provision\.py$''']
+regexTarget = "line"
+regexes = ['''GROUP_KEY = "0123456789abcdef" \* 8''']
