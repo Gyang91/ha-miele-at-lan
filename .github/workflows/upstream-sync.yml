@@ -1,10 +1,10 @@
 name: Upstream sync
 
 # Weekly, before the Upstream watch: take the upstream commits
-# (tiehfood/ha-miele-at-lan main) that apply cleanly, test them, and merge
-# them through a pull request. Picking stops at the first commit that
-# conflicts: it and everything after it stay in the "Upstream changes to
-# review" issue for a manual port.
+# (tiehfood/ha-miele-at-lan main) that apply cleanly and pass the tests,
+# and merge them through a pull request. Each pick is tested on its own; a
+# commit that conflicts, or fails the tests, stays in the "Upstream changes
+# to review" issue for a manual port, and picking goes on with the next one.
 # - What is picked and left out: see .github/scripts/upstream-pick.sh.
 # - The picks go to the upstream-sync branch and one pull request labelled
 #   upstream-sync. When the tests pass, the pull request is merged (rebase, so
@@ -48,8 +48,21 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Pick the upstream commits that apply cleanly
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+
+      - name: Install the test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements_test.txt
+
+      - name: Pick the upstream commits that apply cleanly and pass the tests
         id: pick
+        env:
+          PICK_TEST: python -m compileall -q custom_components && pytest tests/ -q -x -p no:cacheprovider
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -62,20 +75,12 @@ jobs:
           echo "Picked:"; cat picked.md
           echo "Skipped:"; cat skipped.md
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        if: steps.pick.outputs.picked != '0'
-        with:
-          python-version: "3.14"
-          cache: pip
-          cache-dependency-path: requirements_test.txt
-
+      # Each pick passed on its own; this checks them all together.
       - name: Test the picks
         id: tests
         if: steps.pick.outputs.picked != '0'
         continue-on-error: true
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements_test.txt
           python -m compileall -q custom_components
           pytest tests/ -q
 
@@ -90,7 +95,7 @@ jobs:
         run: |
           git push --force origin "$BRANCH"
           {
-            echo "Upstream commits that applied cleanly, cherry-picked with \`-x\`, oldest first."
+            echo "Upstream commits that applied cleanly and passed the tests, cherry-picked with \`-x\`, oldest first."
             echo
             if [ -s picked.md ]; then cat picked.md; else echo "None: only the ignore list changed."; fi
             if [ -s skipped.md ]; then
