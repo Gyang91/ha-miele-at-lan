@@ -236,7 +236,7 @@ Parser and protocol tests need no running Home Assistant.
 
 ## Fork changes
 
-Differences from upstream [tiehfood/ha-miele-at-lan](https://github.com/tiehfood/ha-miele-at-lan). The fork branched at v1.17.1 and takes upstream changes by cherry-pick, not merge; the upstream fixes that apply to this fork, up to v1.34.0, are included.
+Differences from upstream [tiehfood/ha-miele-at-lan](https://github.com/tiehfood/ha-miele-at-lan). The fork branched at v1.17.1 and takes upstream changes by cherry-pick, not merge; the upstream fixes that apply to this fork, up to v1.34.0, are included, and selected fixes from later releases up to v1.44.1 (programme names, cooling super modes, hob timers, dryer Hygiene dry, older warming drawers and coffee machines switched on the way the app does, the IP address on the device card). Later upstream releases restructured much of the code; the rest of them is not ported yet.
 
 | Area | Change |
 |---|---|
