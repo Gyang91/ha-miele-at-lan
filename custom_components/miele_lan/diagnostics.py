@@ -1,9 +1,9 @@
 """Download diagnostics: what each appliance reports, with every secret removed.
 
 Shows what decides which entities an appliance gets (protocol version, WiFi
-module, firmware, the raw /State including ExtendedState) and how it is fed
-(push or polling), so a bug report needs no round of "which module, which
-firmware, which protocol?".
+module, firmware, the raw /State including ExtendedState), how it is fed
+(push or polling) and whether its pushes' signatures verify, so a bug report
+needs no round of "which module, which firmware, which protocol?".
 """
 
 from __future__ import annotations
@@ -78,10 +78,31 @@ async def async_get_config_entry_diagnostics(
                 "device_context_keys": sorted(str(key) for key in data.device_context),
             }
         )
+    listener = runtime.listener if runtime is not None else None
+    checks = None
+    if listener is not None:
+        # Per appliance by its type, never by its serial number.
+        names = {
+            fab: (c.device_type.name if c.device_type is not None else "UNKNOWN")
+            for fab, c in coordinators.items()
+        }
+        checks = {
+            **{k: v for k, v in listener.signature_checks.items() if k != "by_appliance"},
+            "by_appliance": [
+                {
+                    "appliance": names.get(fab, "NOT_SET_UP"),
+                    **counts,
+                    # push_trust.py: checked yet, exempt, rejected.
+                    **listener.trust.state(fab),
+                }
+                for fab, counts in listener.signature_checks.get("by_appliance", {}).items()
+            ],
+        }
     return {
         "entry": {
             "data": async_redact_data(dict(entry.data), TO_REDACT),
             "options": async_redact_data(dict(entry.options), TO_REDACT),
         },
         "appliances": appliances,
+        "push_signature_checks": checks,
     }

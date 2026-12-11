@@ -73,6 +73,9 @@ from .services import async_remove_services, async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 
+# One repair per household: a push from one of its appliances was ignored.
+PUSH_REJECTED_ISSUE_PREFIX = "push_rejected_"
+
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
@@ -327,6 +330,24 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
             return
         coord.apply_push(event)
 
+    rejected_issue_id = f"{PUSH_REJECTED_ISSUE_PREFIX}{entry.entry_id}"
+
+    def _on_push_rejected(fab: str, reason: str) -> None:
+        """A push from `fab` did not verify: poll it now, and tell the user."""
+        coordinator = runtime.coordinators.get(fab)
+        if coordinator is not None:
+            coordinator.push_rejected()
+        name = registered_appliance_name(hass, entry.entry_id, fab) or "Miele appliance"
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            rejected_issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="push_rejected",
+            translation_placeholders={"name": name},
+        )
+
     # With push updates switched off in the options there is no listener and
     # nothing is registered on the appliances: they are only polled (#104).
     push_enabled = entry.options.get(CONF_PUSH_UPDATES, True)
@@ -341,6 +362,7 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
                 port=ha_port,
                 on_push=_on_push,
                 zeroconf=shared_zc,
+                on_reject=_on_push_rejected,
             )
             runtime.listener = listener
             try:
@@ -480,6 +502,11 @@ async def _setup_cloud(hass: HomeAssistant, entry: MieleLanConfigEntry) -> bool:
         # Earlier versions listed every appliance in one issue, which was deleted
         # and created again whenever that list changed.
         ir.async_delete_issue(hass, DOMAIN, f"{LEGACY_ISSUE_ID_PREFIX}{entry.entry_id}")
+        # Trust in pushes is earned anew every run (push_trust.py), so a repair
+        # about rejected pushes belongs to the run that raised it. None can have
+        # been raised in this run yet: pushes are only rejected after TRUST_AFTER
+        # verified ones, and they only start once the appliances are enrolled.
+        ir.async_delete_issue(hass, DOMAIN, rejected_issue_id)
         device_types = {d.get("fabNr") or d.get("fab"): d.get("deviceType") for d in devices}
         for f in failed:
             name = registered_appliance_name(hass, entry.entry_id, f.fab)
@@ -788,6 +815,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """
     enrolled_hosts = hass.data.get(DATA_ENROLLED_HOSTS, {}).pop(entry.entry_id, {})
     ir.async_delete_issue(hass, DOMAIN, f"{LEGACY_ISSUE_ID_PREFIX}{entry.entry_id}")
+    ir.async_delete_issue(hass, DOMAIN, f"{PUSH_REJECTED_ISSUE_PREFIX}{entry.entry_id}")
     known_fabs = {
         d.get("fabNr") or d.get("fab") for d in entry.data.get(CONF_DEVICES) or []
     } | set(enrolled_hosts) | set(entry.options.get(CONF_STATIC_IPS) or {})

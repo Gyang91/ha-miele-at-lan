@@ -594,6 +594,19 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
         self._apply_adaptive_poll_interval()
         return self._data
 
+    def push_rejected(self) -> None:
+        """A push for this appliance was not acted on (push_trust.py).
+
+        Stop counting on pushes at once, instead of after PUSH_STALE_AFTER, so
+        polling picks up what the rejected push would have said; and ask for a
+        refresh now. Home Assistant debounces that, so a flood of rejected
+        pushes cannot turn into a flood of requests to the appliance. The next
+        push that is acted on restores the normal cadence.
+        """
+        self._last_push_at = None
+        self._apply_adaptive_poll_interval()
+        self.hass.async_create_task(self.async_request_refresh())
+
     def _apply_adaptive_poll_interval(self) -> None:
         """Speed up polling for appliances push never actually reaches.
 

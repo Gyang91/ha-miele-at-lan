@@ -136,6 +136,7 @@ def test_removing_the_entry_deletes_every_appliance_issue(clients, monkeypatch) 
     asyncio.run(miele_lan.async_remove_entry(_hass({FAB: "192.0.2.10"}), entry))
 
     assert sorted(deleted) == [
+        "push_rejected_entry",
         "unenrolled_devices_entry",
         f"unenrolled_entry_{FAB}",
         "unenrolled_entry_000000000002",

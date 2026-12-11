@@ -3676,6 +3676,10 @@
     "appliance_unreachable": {
       "title": "Miele@LAN erreicht {name} nicht",
       "description": "{appliance} gehört zu deinem Miele-Haushalt, aber Miele@LAN konnte es in deinem lokalen Netzwerk nicht erreichen, deshalb ist es in Home Assistant noch nicht eingerichtet:\n\n{reason}\n\nPrüfe, ob das Gerät eingeschaltet und mit dem WLAN verbunden ist. Wenn mDNS in deinem Netzwerk Home Assistant nicht erreicht, trage die IP-Adresse des Geräts in den Optionen der Integration ein.\n\nMiele@LAN prüft weiter und richtet das Gerät von selbst ein, sobald es antwortet. Dieses Problem verschwindet dann."
+    },
+    "push_rejected": {
+      "title": "Miele@LAN hat eine Nachricht von {name} ignoriert",
+      "description": "Eine Statusmeldung von {name} kam mit einer Signatur an, die nicht zu deinem Miele-Haushaltsschlüssel passt. Miele@LAN hat sie deshalb nicht übernommen. Sie könnte verändert oder von einem anderen Gerät in deinem Netzwerk geschickt worden sein.\n\nEs fällt nichts aus: Miele@LAN fragt den Status stattdessen direkt beim Gerät ab, und die Miele-App ist nicht betroffen.\n\nWas tun:\n- Einmalig: nichts. Neu laden der Integration (Einstellungen > Geräte & Dienste > Miele@LAN > drei Punkte > Neu laden) blendet diesen Hinweis aus.\n- Wenn er immer wieder kommt: Diagnose herunterladen (gleiches Menü > Diagnose herunterladen) und ein Issue eröffnen. Signiert das Gerät nach einem Firmware-Update anders, werden seine Nachrichten nach dem Neu laden nicht mehr geprüft, und der Hinweis wiederholt sich nicht."
     }
   }
 }

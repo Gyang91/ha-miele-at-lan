@@ -337,7 +337,9 @@ def test_only_an_appliance_that_set_up_has_its_issue_deleted(monkeypatch) -> Non
 
     assert asyncio.run(miele_lan._setup_cloud(_Hass(), _Entry())) is True
 
-    assert sorted(DELETED_ISSUES) == ["unenrolled_devices_entry1", f"unenrolled_entry1_{GOOD}"]
+    assert sorted(DELETED_ISSUES) == [
+        "push_rejected_entry1", "unenrolled_devices_entry1", f"unenrolled_entry1_{GOOD}",
+    ]
     assert [i["issue_id"] for i in issues] == [f"unenrolled_entry1_{FLAKY}"]
 
 
