@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.1](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.28.0...v1.28.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **polling:** Keep hoods on the one-minute poll while the fan runs ([07350ed](https://github.com/Gyang91/ha-miele-at-lan/commit/07350ed32e09f2f70dba586ee65b08c48188cb76))
+
 ## [1.28.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.27.0...v1.28.0) (2026-12-11)
 
 
