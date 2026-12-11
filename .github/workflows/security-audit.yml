@@ -33,8 +33,25 @@ jobs:
       # and everything it pulls in. The integration ships no requirement.
       - name: Install dependencies
         run: python -m pip install --upgrade pip pip-audit && pip install -r requirements_test.txt
+      # Skips what osv-scanner.toml accepts, only until its ignoreUntil date,
+      # so the job fails again once an exception expires.
       - name: Audit installed packages
-        run: pip-audit --progress-spinner off
+        run: |
+          mapfile -t ignores < <(python3 - <<'EOF'
+          import datetime, tomllib
+          with open("osv-scanner.toml", "rb") as f:
+              config = tomllib.load(f)
+          today = datetime.date.today()
+          for vuln in config.get("IgnoredVulns", []):
+              until = vuln["ignoreUntil"]
+              if isinstance(until, datetime.datetime):
+                  until = until.date()
+              if until > today:
+                  print("--ignore-vuln")
+                  print(vuln["id"])
+          EOF
+          )
+          pip-audit --progress-spinner off "${ignores[@]}"
 
   osv-scanner:
     name: OSV-Scanner
