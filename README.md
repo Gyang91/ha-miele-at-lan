@@ -39,7 +39,7 @@ Fork of [tiehfood/ha-miele-at-lan](https://github.com/tiehfood/ha-miele-at-lan).
 | **Fridge / freezer / fridge-freezer** | KF 7772 B, K 7000, KFN, KFNS, … | per-zone current & target temp, per-zone door, SuperCool, SuperFreeze, failure | — (see [Limitations](#limitations)) |
 | **Wine cabinet** | KWT 6000, KWNS, KWTUS, wine + freezer | per-zone temp, per-zone door, light state | — (see [Limitations](#limitations)) |
 | **Hood / range vent** | DA series, EK039W | fan step, light state, grease & charcoal filter use ³ | fan (off / 1-3 / boost, boost 2 where the hood has it) ³, fan run-on time ³, light (dimmable where the hood reports it), power ⁴ |
-| **Coffee system** | CVA series | status | wake, power, light |
+| **Coffee system** | CVA series | status, Mobile Start | wake, power, light |
 | **Dish warmer** | ESW series | status, door | wake, power |
 
 Diagnostic entities (raw enums, WLAN info, push state, firmware version) are created but disabled by default. Enable them per device under **Configure entities**.
