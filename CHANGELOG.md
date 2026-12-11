@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.28.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.27.0...v1.28.0) (2026-12-11)
+
+
+### Features
+
+* **dryer:** Add drying step select and DryCare 40 switch ([41bb09f](https://github.com/Gyang91/ha-miele-at-lan/commit/41bb09f0c4fceb6e58373825a1fb0b517772b40b))
+* **select:** Add a dishwasher programme select from the appliance's programme list ([e182ef9](https://github.com/Gyang91/ha-miele-at-lan/commit/e182ef90c4c6250f719854ad7043db1267b0331a))
+* **select:** Choose the programme on washing machines and dryers ([2ad65fb](https://github.com/Gyang91/ha-miele-at-lan/commit/2ad65fb2d5ed0172e47643f78b661e32e23141cd))
+
+
+### Code Refactoring
+
+* **coordinator:** Sort optional-read outcomes in one place ([6fc4603](https://github.com/Gyang91/ha-miele-at-lan/commit/6fc46036b4e0a6ce908189ce4853173f7172b685))
+
 ## [1.27.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.26.2...v1.27.0) (2026-12-07)
 
 
