@@ -25,3 +25,10 @@ condition = "AND"
 paths = ['''^tests/test_provision\.py$''']
 regexTarget = "line"
 regexes = ['''GROUP_KEY = "0123456789abcdef" \* 8''']
+
+[[rules.allowlists]]
+description = "Sensor entity keys such as dop2_energy_consumption (upstream 32dba33, reachable from the upstream-based contribution branches)"
+condition = "AND"
+paths = ['''^custom_components/miele_lan/sensor\.py$''']
+regexTarget = "match"
+regexes = ['''key="dop2_[a-z0-9_]+"''']
