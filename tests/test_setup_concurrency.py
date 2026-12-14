@@ -115,6 +115,7 @@ def _patch_setup(monkeypatch, *, refresh, cleanup=None) -> list[str]:
     class _Coordinator:
         def __init__(self, hass, entry, client, *, fab, enrollment) -> None:
             self.fab = fab
+            self.client = client
 
         async def async_config_entry_first_refresh(self) -> None:
             await refresh(self.fab)
@@ -202,8 +203,11 @@ def test_setup_does_not_wait_for_the_stale_subscription_sweep(monkeypatch) -> No
     started: list[str] = []
     never = asyncio.Event()
 
-    async def _stuck_cleanup(*, fab, **kwargs) -> int:
+    async def _stuck_cleanup(*, fab, host_ip, client, **kwargs) -> int:
         # An appliance on weak Wi-Fi: the sweep can take many seconds.
+        # It goes through the coordinator's client, which sends one request
+        # at a time, so it cannot overlap that appliance's polls.
+        assert client.host == host_ip
         started.append(fab)
         await never.wait()
         return 0

@@ -208,3 +208,40 @@ def test_cleanup_does_not_scan_an_appliance_that_does_not_answer(monkeypatch) ->
 
     assert deleted == 0
     assert raw.requests == [("GET", "/Subscriptions/")]
+
+
+def test_cleanup_goes_through_the_coordinators_client(monkeypatch) -> None:
+    """With the appliance's own client, the sweep opens none of its own: that
+    client sends one request at a time, so the sweep cannot overlap a poll."""
+    raw = _FakeRaw(b'{"7":{"href":"7/"}}', {7: STALE})
+
+    def _no_new_client(cls, *a, **k):
+        raise AssertionError("the sweep opened its own client")
+
+    monkeypatch.setattr(
+        enrollment_mod.MieleLanClient, "from_hex", classmethod(_no_new_client)
+    )
+    deleted = asyncio.run(enrollment_mod.cleanup_stale_subscriptions(
+        host_ip="203.0.113.1", fab="000000000001",
+        group_id_hex="00" * 8, group_key_hex="00" * 64, our_ha_fab="000999000001",
+        client=_FakeClient(raw),
+    ))
+
+    assert deleted == 1
+    assert raw.requests[-1] == ("DELETE", "/Subscriptions/7/")
+
+
+def test_a_listing_is_walked_for_at_most_63_slots_lowest_first(monkeypatch) -> None:
+    """A faulty listing cannot make one sweep send thousands of requests.
+    Slot numbers above 63 still count: they are never reused."""
+    numbers = [0, *range(70, 1070)]
+    listing = ("{" + ",".join(f'"{n}":{{}}' for n in numbers) + ',"x":{}}').encode()
+    # Every listed slot answers, so the 16-miss stop never ends the walk.
+    live = {n: '{"Callback":"Cloud"}' for n in numbers}
+    live[70] = STALE
+    deleted, raw = _cleanup(monkeypatch, listing, live)
+
+    gets = [r for m, r in raw.requests if m == "GET" and r != "/Subscriptions/"]
+    assert deleted == 1
+    assert len(gets) == enrollment_mod.SUBSCRIPTION_SLOTS
+    assert gets[0] == "/Subscriptions/70/"

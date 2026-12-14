@@ -431,13 +431,20 @@ async def _async_setup_cloud(
     # firmware never re-uses slot numbers, so leftover subs from an old
     # ha_fab keep accumulating until something deletes them. We sweep them
     # on every entry setup so reload-recovery is automatic.
+    # Run only once the appliance has a coordinator, and through its client:
+    # that client sends one request at a time, so the sweep queues behind
+    # polls and commands instead of overlapping them.
     async def _cleanup(ed: EnrolledDevice) -> None:
+        coord = runtime.coordinators.get(ed.fab)
+        if coord is None:
+            return
         try:
             n = await cleanup_stale_subscriptions(
                 host_ip=ed.host_ip, fab=ed.fab,
                 group_id_hex=group_id, group_key_hex=group_key,
                 our_ha_fab=ha_fab,
                 remove_ours=not push_enabled,
+                client=coord.client,
             )
             if n:
                 _LOGGER.info("[%s] removed %d stale subscription slot(s) at setup", ed.fab, n)
