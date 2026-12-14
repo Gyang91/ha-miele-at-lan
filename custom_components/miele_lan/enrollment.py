@@ -331,6 +331,11 @@ async def _list_subscription_slots(client: Any) -> list[int] | None:
 
     Seen on WWV980, TWV680WP and PG8133 firmware: the body maps each live slot
     number to its entry, e.g. `{"1": {...}, "2": {...}}`, or `{}` when empty.
+
+    At most SUBSCRIPTION_SLOTS numbers are returned, lowest (oldest) first,
+    so a faulty listing cannot make one sweep send thousands of requests.
+    The numbers themselves are not capped: they are never reused, so an
+    appliance that has been enrolled many times can have slots above 63.
     """
     try:
         status, body = await client.request(
@@ -344,7 +349,9 @@ async def _list_subscription_slots(client: Any) -> list[int] | None:
         return None
     if status != 200 or not isinstance(listing, dict):
         return None
-    return sorted(int(k) for k in listing if str(k).isdigit())
+    return sorted(int(k) for k in listing if str(k).isdigit() and int(k) > 0)[
+        :SUBSCRIPTION_SLOTS
+    ]
 
 
 async def cleanup_stale_subscriptions(
@@ -356,8 +363,15 @@ async def cleanup_stale_subscriptions(
     our_ha_fab: str,
     remove_ours: bool = False,
     only_ours: bool = False,
+    client: MieleLanClient | None = None,
 ) -> int:
     """Walk an appliance's `/Subscriptions/` and delete orphan HA-listener slots.
+
+    Pass the appliance's coordinator `client` when it has one: its transport
+    sends one request at a time, so the sweep then waits its turn behind
+    polls and commands instead of reaching the appliance's small web server
+    at the same moment. Without one (entry removal, when the coordinators are
+    gone) the sweep opens its own client.
 
     With `remove_ours` (push updates switched off) our own slots go too, and
     our SuperVision entry is withdrawn first, so the appliance has nothing
@@ -393,39 +407,44 @@ async def cleanup_stale_subscriptions(
             return bool(ha_fabs)
         return any(f != our_ha_fab for f in ha_fabs)
 
+    async def sweep(c: MieleLanClient) -> int:
+        if remove_ours or only_ours:
+            try:
+                await c.request(
+                    "PUT", f"/Devices/{fab}/SuperVision/{our_ha_fab}",
+                    body=json.dumps({"Show": False, "Signal": False}).encode(),
+                    allowed_status=(200, 201, 202, 204, 400, 404),
+                )
+            except TRANSPORT_ERRORS:
+                raise
+            except Exception as err:  # noqa: BLE001
+                if not only_ours:
+                    raise
+                _LOGGER.debug("[%s] SuperVision withdrawal refused: %s", fab, err)
+        # `GET /Subscriptions/` names every live slot in one request. Only
+        # if an appliance does not answer it, fall back to probing slot
+        # numbers: they are monotonic and never reused, so scan a wide
+        # range (live observation: typical max ≤ 32) and stop after many
+        # consecutive 404s to bound the scan.
+        listed = await _list_subscription_slots(c)
+        deleted = await delete_subscriptions(
+            c, fab, stale, max_misses=16, slots=listed
+        )
+        _LOGGER.debug(
+            "[%s] subscription slots found %s: %d, %d with our "
+            "callback, %d deleted",
+            fab, "on entry removal" if only_ours else "after setup",
+            found["slots"], found["ours"], deleted,
+        )
+        return deleted
+
     try:
+        if client is not None:
+            return await sweep(client)
         async with MieleLanClient.from_hex(
             host_ip, group_id_hex, group_key_hex, fab, timeout=6.0
         ) as c:
-            if remove_ours or only_ours:
-                try:
-                    await c.request(
-                        "PUT", f"/Devices/{fab}/SuperVision/{our_ha_fab}",
-                        body=json.dumps({"Show": False, "Signal": False}).encode(),
-                        allowed_status=(200, 201, 202, 204, 400, 404),
-                    )
-                except TRANSPORT_ERRORS:
-                    raise
-                except Exception as err:  # noqa: BLE001
-                    if not only_ours:
-                        raise
-                    _LOGGER.debug("[%s] SuperVision withdrawal refused: %s", fab, err)
-            # `GET /Subscriptions/` names every live slot in one request. Only
-            # if an appliance does not answer it, fall back to probing slot
-            # numbers: they are monotonic and never reused, so scan a wide
-            # range (live observation: typical max ≤ 32) and stop after many
-            # consecutive 404s to bound the scan.
-            listed = await _list_subscription_slots(c)
-            deleted = await delete_subscriptions(
-                c, fab, stale, max_misses=16, slots=listed
-            )
-            _LOGGER.debug(
-                "[%s] subscription slots found %s: %d, %d with our "
-                "callback, %d deleted",
-                fab, "on entry removal" if only_ours else "after setup",
-                found["slots"], found["ours"], deleted,
-            )
-            return deleted
+            return await sweep(c)
     except TRANSPORT_ERRORS as err:
         if only_ours:
             # Nothing retries a removal: say what was left behind.
