@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.1](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.29.0...v1.29.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **setup:** Send the stale-subscription sweep through the appliance's own client ([a0f847f](https://github.com/Gyang91/ha-miele-at-lan/commit/a0f847f79490ba82b32cbc588484aed6b204960d))
+
 ## [1.29.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.28.1...v1.29.0) (2026-12-14)
 
 
