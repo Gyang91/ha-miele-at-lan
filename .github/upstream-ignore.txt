@@ -49,8 +49,8 @@ b57e9ac928454b3cceb264d1ad056e3692be96e8 release v1.24.3
 48643949cf3687fefc1e9a97b441fd47d22b97f6 release v1.27.1
 5b77e71c429c0eda21e599f1aa0da886716c9358 release v1.27.2
 c919a25ffc28ee4590826366fa61b47d8b83a6fa release v1.28.0
-07f3553983af514f21c8fd6c1f409cb2fa55e5b8 washer lifetime totals: fork _consumption_counter covers the laundry family via field 1
-e7e3bd83d5212c58e08a42bfff14e56aa4c050b7 dryer lifetime totals: same, fork reads field 1 instead of IntType
+07f3553983af514f21c8fd6c1f409cb2fa55e5b8 washer lifetime totals: the fork reads them by IntType as well since the 32dba33 port (field 1 is the RequestMask)
+e7e3bd83d5212c58e08a42bfff14e56aa4c050b7 dryer lifetime totals: same, covered by the 32dba33 port
 9b61dffbfc1f3643c86ed96ec65f4fe466e0e145 dump REST resource index: debug only, not needed
 04b4b4fd0072ec47cab87f5fb1f7dfa2f20852db dump REST resource free path: debug only, not needed
 
@@ -103,3 +103,10 @@ ce57fa7f6fe926dee8354269a1575ddf4e3ceacb upstream release.yml only; the fork has
 4ac3fde95a735d391faf74c98e9afc337f709863 duplicate of the fork's runtime.py (MieleLanRuntimeData / MieleLanConfigEntry, plus async_close and address_sources)
 e0b57529f02db45f3d7db1a9bf94dad135402ca2 folded into the 76f97f0 port (239ff33), whose tests needed it
 f3f5c45b01259f0b6a18e04182d25045c089fcb1 folded into the 76f97f0 port (239ff33), whose tests needed it
+db0b31b730b3ce7fba8c7e712a3d26681b8669f7 release v1.44.2
+085f4b7e2d6fc6b105f5f0e47e4b2aaafd6eca73 release v1.45.0
+6a41c9020dbccc4b72916473af2d7a0d3c9aa6db release v1.46.0
+5d0c27d16e8fbd8dc0877f66dcf843a0e40dff37 release v1.47.0
+1126e75679b2d734ad7724e387ad437df91defd0 README only: the fork's footnote 1 says the same (lifetime or programme sensor on the Energy dashboard, not both)
+3b189723ba5de9ded221c0a365566d75c8e79bc1 README only: the fork's README has no smart-plug advice
+d93925a1980a36e5ea002ad08336e18330c1ccdd last-programme sensors from DWTDWM attrs 3/4: those hold the running programme on an EK037 dryer and the previous one on a WCI660, so the fork reads prog fields 10/11 (32dba33 port) and adds no "last programme" sensor
