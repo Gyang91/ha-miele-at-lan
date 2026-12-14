@@ -88,8 +88,8 @@ async def test_registered_totals_restore_on_an_asleep_washer(
     coord, batches = await setup(registered=("lifetime_energy", "lifetime_water"))
     initial = {e.unique_id: e for e in batches[0]}
     energy, water = initial[LIFETIME_ENERGY], initial[LIFETIME_WATER]
-    assert isinstance(energy, sensor_mod.MieleLanLifetimeTotalSensor)
-    assert isinstance(water, sensor_mod.MieleLanLifetimeTotalSensor)
+    assert isinstance(energy, sensor_mod.MieleLanRestoringTotalSensor)
+    assert isinstance(water, sensor_mod.MieleLanRestoringTotalSensor)
 
     _restore(monkeypatch, energy, 182600)
     _restore(monkeypatch, water, 2447)
@@ -130,8 +130,8 @@ async def test_unregistered_totals_appear_late_and_restoring(setup) -> None:
     by_id = _by_id(batches)
     [energy], [water] = by_id[LIFETIME_ENERGY], by_id[LIFETIME_WATER]
     assert energy not in batches[0] and water not in batches[0]
-    assert isinstance(energy, sensor_mod.MieleLanLifetimeTotalSensor)
-    assert isinstance(water, sensor_mod.MieleLanLifetimeTotalSensor)
+    assert isinstance(energy, sensor_mod.MieleLanRestoringTotalSensor)
+    assert isinstance(water, sensor_mod.MieleLanRestoringTotalSensor)
     assert (energy.native_value, water.native_value) == (114805, 9052)
 
     coord._data.device_context = {}
