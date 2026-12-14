@@ -72,7 +72,12 @@ from .const import (
     remote_enable_slot,
 )
 from .coordinator import MieleLanCoordinator, MieleLanData, appliance_type, model_name
-from .dop2 import dos_container_field, program_consumption_advertised
+from .dop2 import (
+    PROGRAM_ENERGY_FIELD,
+    PROGRAM_WATER_FIELD,
+    dos_container_field,
+    program_consumption_advertised,
+)
 from .program_times import program_timestamps, stabilise
 from .entity import (
     MieleLanEntity,
@@ -1225,7 +1230,7 @@ DEVICE_CONTEXT_SENSORS: tuple[MieleLanDeviceContextSensorDef, ...] = (
         ),
     ),
     # Consumption of the running programme, from 2/1585 prog fields 10/11
-    # (see dop2._eco_current). It restarts with each programme, which
+    # (see dop2._program_consumption). It restarts with each programme, which
     # total_increasing treats as a new cycle. Created once the appliance shows
     # it keeps the counter (dop2.program_consumption_advertised).
     MieleLanDeviceContextSensorDef(
@@ -1308,7 +1313,7 @@ DEVICE_CONTEXT_SENSORS: tuple[MieleLanDeviceContextSensorDef, ...] = (
 )
 
 
-PROGRAM_TOTALS = {"program_energy": 10, "program_water": 11}  # key -> prog field
+PROGRAM_TOTALS = {"program_energy": PROGRAM_ENERGY_FIELD, "program_water": PROGRAM_WATER_FIELD}
 LIFETIME_TOTALS = ("lifetime_energy", "lifetime_water")
 FORECASTS = ("energy_forecast", "water_forecast")
 
@@ -1550,7 +1555,7 @@ def _device_context_entity(
     coord: MieleLanCoordinator, description: MieleLanDeviceContextSensorDescription
 ) -> SensorEntity:
     if description.key in (*PROGRAM_TOTALS, *LIFETIME_TOTALS):
-        return MieleLanLifetimeTotalSensor(coord, description)
+        return MieleLanRestoringTotalSensor(coord, description)
     if description.key in FORECASTS:
         return MieleLanForecastSensor(coord, description)
     return MieleLanDeviceContextSensor(coord, description)
@@ -1905,7 +1910,7 @@ class MieleLanDeviceContextSensor(MieleLanEntity, SensorEntity):
         )
 
 
-class MieleLanLifetimeTotalSensor(MieleLanDeviceContextSensor, RestoreSensor):
+class MieleLanRestoringTotalSensor(MieleLanDeviceContextSensor, RestoreSensor):
     """Lifetime or programme energy or water total that keeps its last value.
 
     2/1585 is read only while a washer or dryer is awake, and a missed read

@@ -128,3 +128,25 @@ def test_energy_sensor_is_energy_dashboard_ready() -> None:
     assert d.description.device_class is SensorDeviceClass.ENERGY
     assert d.description.state_class is SensorStateClass.TOTAL_INCREASING
     assert d.description.native_unit_of_measurement == "Wh"
+
+
+def _prog_ctx(field: int, mask: int, value, tag: int) -> dict:
+    return {"prog": {field: (0x10, {1: (2, mask), 2: (5, value), 3: (4, tag)})}}
+
+
+def test_a_counter_in_an_unknown_unit_creates_no_entity() -> None:
+    """45 is GLOBAL_VALINT_ECO_ENERGY_KWH: never guessed, so never shown;
+    an entity for it could only ever be unknown."""
+    from custom_components.miele_lan.dop2 import _program_consumption
+
+    ctx = _prog_ctx(10, 8, 1, 45)
+    assert _program_consumption(ctx["prog"], 10) is None
+    assert not program_consumption_advertised(ctx, 10)
+    assert program_consumption_advertised(_prog_ctx(10, 8, 1, 121), 10)
+
+
+def test_a_non_number_forecast_is_not_read() -> None:
+    from custom_components.miele_lan.dop2 import _eco_forecast
+
+    assert _eco_forecast(_prog_ctx(8, 8, True, 0)["prog"], 8) is None
+    assert _eco_forecast(_prog_ctx(8, 8, 40, 0)["prog"], 8) == 40
