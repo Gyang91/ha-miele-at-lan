@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.2](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.29.1...v1.29.2) (2026-12-14)
+
+
+### Code Refactoring
+
+* **dop2:** Read GenericParameterValue structs in one place ([debff79](https://github.com/Gyang91/ha-miele-at-lan/commit/debff79ac322fbdb180193cb5cb3c8c73a432c52))
+
 ## [1.29.1](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.29.0...v1.29.1) (2026-12-14)
 
 
