@@ -265,28 +265,94 @@ def _eco_forecast(prog: dict[int, tuple[int, Any]] | None, field: int) -> int | 
     return value if isinstance(value, int) else None
 
 
-def _consumption_counter(attrs: dict | None, key: int) -> int | None:
-    """A consumption counter kept in GLOBAL_DeviceAttributesDWTDWM attribute `key`.
+def _lifetime_total(
+    device_attributes: dict[int, tuple[int, Any]] | None,
+    attr: int,
+    int_type: int | tuple[int, ...],
+) -> int | None:
+    """Lifetime total from DWTDWM attrs 5/6 (GLOBAL_GenericParameterValueU32).
 
-    Attributes 3/4 (current programme energy Wh / water L) and 5/6 (lifetime
-    energy Wh / water L) are structs: field 1 says whether the appliance keeps
-    the counter (0 = not kept) and field 4 holds the value.
+    Field 4 is CurrentValue and field 6 the IntType: 121
+    (GLOBAL_VALINT_ENERGY_WH) / 44 (GLOBAL_VALINT_ECO_WATER_LITER), or another
+    accepted unit passed as a tuple. A value tagged with any other unit, such
+    as 45 (GLOBAL_VALINT_ECO_ENERGY_KWH), is never guessed.
 
-    Verified: lifetime totals of a G7655 dishwasher match the Miele app
-    (upstream PR #63). On an EK037 tumble dryer, attribute 5 and attribute 3
-    both rose by the same 53 Wh during one drying run, and both water
-    counters are not kept.
+    Field 1 is the RequestMask, not a "kept" flag: a WCI660 sends mask 0 with
+    a real 1.9 MWh energy total. Several laundry appliances leave the IntType
+    at 0 although they count Wh / litres, so an untagged nonzero total is read
+    too. An untagged 0 is a counter the appliance does not keep, such as water
+    on a dryer, and gives None.
+
+    Verified: a G7655 dishwasher's tagged totals match the Miele app (upstream
+    PR #63); an EK037 dryer's untagged energy total rose by the 53 Wh its
+    programme counter did.
     """
-    if not attrs:
+    if not device_attributes:
         return None
-    entry = attrs.get(key)
+    entry = device_attributes.get(attr)
     if not entry or entry[0] != 0x10 or not isinstance(entry[1], dict):
         return None
     fields = entry[1]
-    if not fields.get(1, (None, 0))[1]:
+    accepted = int_type if isinstance(int_type, tuple) else (int_type,)
+    tag = fields.get(6, (None, None))[1]
+    if tag != 0 and tag not in accepted:
         return None
     total = fields.get(4, (None, None))[1]
-    return total if isinstance(total, int) and total >= 0 else None
+    if isinstance(total, int) and not isinstance(total, bool) and total > 0:
+        return total
+    if isinstance(total, int) and total == 0 and tag != 0:
+        return 0
+    return None
+
+
+def _eco_current(
+    prog: dict[int, tuple[int, Any]] | None,
+    field: int,
+    int_type: int | tuple[int, ...],
+) -> int | None:
+    """Running-programme consumption from prog field 10 (energy) / 11 (water).
+
+    Laid out like the forecasts: 1 RequestMask, 2 CurrentValue, 3 IntType.
+    The app shows only mask 8 or 9, but mask 0 is accepted too: a WCI660
+    reports real values with mask and IntType both 0 (19, 785, then 855 Wh in
+    one wash). Dishwashers tag theirs 121 / 44. An unexpected unit is never
+    guessed.
+
+    Not DWTDWM attrs 3/4: what they hold depends on the model. On an EK037
+    dryer they follow the running programme, on a WCI660 washer they keep the
+    previous programme's total until the running one ends. Fields 10/11
+    follow the running programme on both.
+    """
+    if not prog:
+        return None
+    m = prog.get(field)
+    if not (m and isinstance(m[1], dict)):
+        return None
+    sub = m[1]
+    if sub.get(1, (None, None))[1] not in (0, 8, 9):
+        return None
+    accepted = int_type if isinstance(int_type, tuple) else (int_type,)
+    if sub.get(3, (None, None))[1] not in (0, *accepted):
+        return None
+    value = sub.get(2, (None, None))[1]
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def program_consumption_advertised(ctx: dict[str, Any], field: int) -> bool:
+    """Whether prog field 10 / 11 shows the appliance keeps that counter.
+
+    An idle WEJ885 sends an untagged 0 whether or not it ever counts, so that
+    alone creates no entity. A nonzero value, or a tagged 0 (a dishwasher at
+    the start of a programme), does. Once registered, the entity stays and an
+    untagged 0 shows as a new programme starting.
+    """
+    prog = ctx.get("prog") or {}
+    node = prog.get(field)
+    if not (node and isinstance(node[1], dict)):
+        return False
+    value = node[1].get(2, (None, None))[1]
+    tag = node[1].get(3, (None, None))[1]
+    return isinstance(value, int) and (value != 0 or tag != 0)
 
 
 def parse_supported_user_requests(payload: bytes) -> list[int]:
@@ -476,10 +542,12 @@ def parse_global_device_context(payload: bytes) -> dict[str, Any]:
             device_attributes.get(9, (None, None))[1]
             if device_attributes else None
         ),
-        "program_energy_wh": _consumption_counter(device_attributes, 3),
-        "program_water_l": _consumption_counter(device_attributes, 4),
-        "lifetime_energy_wh": _consumption_counter(device_attributes, 5),
-        "lifetime_water_l": _consumption_counter(device_attributes, 6),
+        "program_energy_wh": _eco_current(prog, 10, (121, 46)),
+        "program_water_l": _eco_current(prog, 11, 44),
+        # A WEJ885 washer tags its energy 46 (GLOBAL_VALINT_ECO_ENERGY_WATT);
+        # its total tracks the Miele app's yearly kWh as Wh (upstream).
+        "lifetime_energy_wh": _lifetime_total(device_attributes, 5, (121, 46)),
+        "lifetime_water_l": _lifetime_total(device_attributes, 6, 44),
         # GLOBAL_EnumDoorState: 0 unknown, 1 open, 2 closed, 3 locked,
         # 4 drying plus. Follows the door on a G7197 whose SignalDoor
         # never changes (issue #59).

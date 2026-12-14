@@ -157,6 +157,7 @@ async def test_other_late_entities_are_not_created_from_the_registry(setup, devi
     others = [
         d.description.key for d in sensor_mod.DEVICE_CONTEXT_SENSORS
         if d.description.key not in sensor_mod.LIFETIME_TOTALS
+        and d.description.key not in sensor_mod.PROGRAM_TOTALS
     ]
     others.remove("energy_forecast")
     others.remove("water_forecast")
@@ -165,6 +166,29 @@ async def test_other_late_entities_are_not_created_from_the_registry(setup, devi
     _, batches = await setup(device_type, registered=others)
     created = {e.unique_id for e in batches[0]}
     assert not created & {f"{FAB}_{key}" for key in others}
+
+
+@pytest.mark.asyncio
+async def test_registered_program_totals_restore_and_follow_the_next_programme(
+    setup, monkeypatch, skip_entity_plumbing
+) -> None:
+    coord, batches = await setup(registered=("program_energy", "program_water"))
+    initial = {e.unique_id: e for e in batches[0]}
+    energy, water = initial[f"{FAB}_program_energy"], initial[f"{FAB}_program_water"]
+    _restore(monkeypatch, energy, 855)
+    _restore(monkeypatch, water, 36)
+    await energy.async_added_to_hass()
+    await water.async_added_to_hass()
+    assert (energy.native_value, water.native_value) == (855, 36)
+
+    coord._data.device_context = parse_global_device_context(
+        fixture_bytes("wci660_dop2_1585_running.hex")
+    )
+    assert (energy.native_value, water.native_value) == (19, 6)
+
+    # Registered, so an idle untagged 0 shows: the counter was cleared.
+    coord._data.device_context = parse_global_device_context(WEJ885)
+    assert (energy.native_value, water.native_value) == (0, 0)
 
 
 WCI660 = fixture_bytes("wci660_dop2_1585_running.hex")  # energy 40 %, water 30 %

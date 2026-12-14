@@ -1,4 +1,5 @@
-"""Lifetime energy / water totals from DOP2 2/1585 attributes 5 and 6."""
+"""Energy / water totals from DOP2 2/1585: lifetime from device attributes
+5 and 6, the running programme from prog fields 10 and 11."""
 
 import sys
 from pathlib import Path
@@ -11,7 +12,10 @@ sys.path.insert(0, str(ROOT))
 from custom_components.miele_lan import sensor  # noqa: E402
 from custom_components.miele_lan.const import MieleAppliance  # noqa: E402
 from custom_components.miele_lan.coordinator import MieleLanData  # noqa: E402
-from custom_components.miele_lan.dop2 import parse_global_device_context  # noqa: E402
+from custom_components.miele_lan.dop2 import (  # noqa: E402
+    parse_global_device_context,
+    program_consumption_advertised,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -29,6 +33,11 @@ def _ctx(name: str) -> dict:
     ("ek037_tumble_dryer_dop2_1585.hex", 231112, None),
     # A washer-dryer capture without these attributes.
     ("wtw870_dop2_1585.hex", None, None),
+    # WCI660: RequestMask 0 on energy, IntType 0 on both. The fork once read
+    # field 1 as "kept" and missed this washer's 1.9 MWh.
+    ("wci660_dop2_1585_running.hex", 1904007, 93023),
+    # WEJ885 tags its energy 46 (GLOBAL_VALINT_ECO_ENERGY_WATT).
+    ("wej885_dop2_1585.hex", 114805, 9052),
 ])
 def test_lifetime_counters(fixture: str, energy_wh, water_l) -> None:
     ctx = _ctx(fixture)
@@ -43,13 +52,38 @@ def test_program_counter_rises_with_the_lifetime_counter() -> None:
     assert (before["program_energy_wh"], after["program_energy_wh"]) == (56, 109)
     assert after["lifetime_energy_wh"] - before["lifetime_energy_wh"] == 53
     assert after["program_energy_wh"] - before["program_energy_wh"] == 53
-    assert after["program_water_l"] is None
+    # The dryer keeps no water counter: an untagged 0, never advertised.
+    assert after["program_water_l"] == 0
+    assert not program_consumption_advertised(after, 11)
 
 
-def test_dishwashers_keep_no_program_counters() -> None:
+@pytest.mark.parametrize(("name", "energy_wh", "water_l"), [
+    ("wci660_dop2_1585_running.hex", 19, 6),
+    ("wci660_dop2_1585_running_27min.hex", 785, 16),
+    ("wci660_dop2_1585_program_ended.hex", 855, 36),
+])
+def test_program_counter_follows_the_running_programme(name, energy_wh, water_l) -> None:
+    """One WCI660 wash. Its device attributes 3/4 keep the previous
+    programme's 170 Wh / 29 L until this one ends, so they are not read."""
+    ctx = _ctx(name)
+    assert (ctx["program_energy_wh"], ctx["program_water_l"]) == (energy_wh, water_l)
+
+
+def test_dishwashers_tag_their_program_counters() -> None:
     ctx = _ctx("g7655_dop2_1585.hex")
-    assert ctx["program_energy_wh"] is None
-    assert ctx["program_water_l"] is None
+    assert (ctx["program_energy_wh"], ctx["program_water_l"]) == (600, 8)
+    assert program_consumption_advertised(ctx, 10)
+
+
+def test_an_idle_untagged_zero_does_not_advertise_a_counter() -> None:
+    """An idle WEJ885 sends 0 whether or not it counts; its attrs 3/4 still
+    hold the last programme (375 Wh / 52 L)."""
+    ctx = _ctx("wej885_dop2_1585.hex")
+    assert (ctx["program_energy_wh"], ctx["program_water_l"]) == (0, 0)
+    assert not program_consumption_advertised(ctx, 10)
+    assert not program_consumption_advertised(ctx, 11)
+    keys = _keys(_Coord(MieleAppliance.WASHING_MACHINE, ctx))
+    assert keys.isdisjoint({"program_energy", "program_water"})
 
 
 def test_dryer_parse_keeps_wash2dry() -> None:
