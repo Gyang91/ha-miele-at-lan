@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.29.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.28.1...v1.29.0) (2026-12-14)
+
+
+### Features
+
+* **binary_sensor:** Show whether Mobile Start is on for coffee systems ([309d885](https://github.com/Gyang91/ha-miele-at-lan/commit/309d88519f4aea969d31ddcac78f67930c5771fa))
+
+
+### Bug Fixes
+
+* **sensor:** Read the filter hours of hoods that send a shorter status ([1a403a3](https://github.com/Gyang91/ha-miele-at-lan/commit/1a403a37b748e08a3c7706568d2468932f538e64))
+* **sensor:** Read the running programme's energy and water from prog fields 10/11 ([0e7b5a4](https://github.com/Gyang91/ha-miele-at-lan/commit/0e7b5a48286bd44080fbbe6916164f7be5d7a2af))
+* **sensor:** Show whole power levels on hobs without half steps ([98f73c8](https://github.com/Gyang91/ha-miele-at-lan/commit/98f73c838627152c330e153a0aaf09b7c7645fe8))
+
 ## [1.28.1](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.28.0...v1.28.1) (2026-12-11)
 
 
