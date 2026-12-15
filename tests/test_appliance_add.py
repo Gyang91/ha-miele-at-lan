@@ -37,6 +37,7 @@ from custom_components.miele_lan.push_listener import PushEvent
 from custom_components.miele_lan.recovery import MissedApplianceWatcher
 from custom_components.miele_lan.runtime import MieleLanRuntimeData
 from custom_components.miele_lan import transport
+from custom_components.miele_lan.enrollment_report import issue_id
 from tests import test_entity_snapshot as snapshot
 from tests.conftest import remembered_key
 from tests.support import FakeSession, WireRequest, attach_wire, fake_entry, new_hass, run_unloads
@@ -361,7 +362,7 @@ async def test_push_from_a_missed_appliance_adds_it_without_a_reload(
     assert any(r.method == "POST" for r in h.wire.since(mark))
     ids = h.unique_ids(MISSED)
     assert ids and len(ids) == len(set(ids))
-    assert f"unenrolled_entry1_{MISSED}" in h.deleted_issues
+    assert issue_id("entry1", MISSED) in h.deleted_issues
     # Remembered for the next start and for removal (addresses.py).
     assert stored_addresses[remembered_key("entry1")][MISSED] == MISSED_IP
     assert runtime.address_sources[MISSED] == "discovered"
@@ -428,7 +429,7 @@ async def test_a_failed_add_changes_nothing_and_backs_off(harness, failure, capl
     assert len(h.added) == entities
     assert all(s.closed for s in h.wire.sessions.get(MISSED_IP, []))
     assert runtime.recovery.missing_fabs == {MISSED}
-    assert f"unenrolled_entry1_{MISSED}" not in h.deleted_issues
+    assert issue_id("entry1", MISSED) not in h.deleted_issues
     assert h.hass.config_entries.reloads == []
     if failure in ("refresh", "ident"):
         assert [

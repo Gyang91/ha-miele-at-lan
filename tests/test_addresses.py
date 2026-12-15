@@ -3,6 +3,7 @@
 import asyncio
 from types import MappingProxyType, SimpleNamespace
 
+from custom_components.miele_lan.enrollment_report import issue_id
 from custom_components.miele_lan.addresses import (
     RememberedAddresses,
     address_source,
@@ -153,6 +154,6 @@ def test_without_any_address_the_appliance_is_still_reported_missing(
     result = run_setup(monkeypatch, announced={DRYER: DRYER_IP})
 
     assert result.tried[WASHER] is None
-    assert f"unenrolled_entry_{WASHER}" in result.entry.issues
+    assert issue_id("entry", WASHER) in result.entry.issues
     assert result.watched == {WASHER: None}
 
