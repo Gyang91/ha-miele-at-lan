@@ -226,6 +226,8 @@ logger:
 
 **Raw data for bug reports.** Services `miele_lan.dump_dop2_leaf` (**Dump DOP2 leaf**) and `miele_lan.dump_rest_resource` (**Dump REST resource**) read one DOP2 leaf or REST resource and return it (read-only).
 
+**Answers show "mismatched" in diagnostics.** Under `answer_signature_checks`, Download diagnostics counts which signed form each appliance's answers use. If it only shows `mismatched`, find the real form from a packet capture, on your own machine: capture a minute of polling (`tcpdump -i any -s 0 -w miele.pcap host <appliance-ip> and port 80`, for example from the Advanced SSH & Web Terminal add-on), then run `python3 tools/check_answer_signature.py miele.pcap --config-entries /config/.storage/core.config_entries` from a copy of this repository (needs the `cryptography` package). Report only what it prints: it holds no key, no signature and no appliance data. Never share the capture together with your key.
+
 ## Development
 
 ```sh

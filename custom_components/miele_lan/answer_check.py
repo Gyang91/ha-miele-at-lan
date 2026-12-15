@@ -14,6 +14,7 @@ form that matched is counted for the diagnostics. Acting on the result goes
 through the same PushTrust rules as pushes: an appliance is only checked
 once TRUST_AFTER answers in a row verified, remembered across restarts. If
 the form is wrong, nothing ever verifies and nothing is ever rejected.
+tools/check_answer_signature.py finds the real form from a packet capture.
 
 Only a 200 answer with a body, to a request for one appliance
 (/Devices/<fab>/...), is checked. Error answers are not: a forged 404 can

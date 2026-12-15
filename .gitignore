@@ -2,12 +2,14 @@
 .claude/
 # tools/ is gitignored — the directory contents are RE scratchpads. The
 # only public-facing helpers are the provisioning CLI referenced from README,
-# the MAP country-table generator that cloud.py's tables are derived from, and the
-# translation sync that generates strings.json and the alias state sections.
+# the MAP country-table generator that cloud.py's tables are derived from, the
+# translation sync that generates strings.json and the alias state sections, and
+# the offline check of how appliances sign their answers.
 tools/*
 !tools/miele_lan_provision.py
 !tools/dump_map_countries.py
 !tools/sync_translations.py
+!tools/check_answer_signature.py
 .idea/
 *.iml
 
