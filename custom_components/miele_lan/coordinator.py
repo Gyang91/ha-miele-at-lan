@@ -694,6 +694,15 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
         self._apply_adaptive_poll_interval()
         self.hass.async_create_task(self.async_request_refresh())
 
+    def repeated_push_dropped(self) -> None:
+        """An exact repeat of a recent push was not acted on (push_trust.py).
+
+        It may be real (A -> B -> A within the Date's one second), so read
+        the state now. Unlike `push_rejected`, pushes stay trusted: the push
+        did verify. Home Assistant debounces the refresh.
+        """
+        self.hass.async_create_task(self.async_request_refresh())
+
     def _apply_adaptive_poll_interval(self) -> None:
         """Speed up polling for appliances push never actually reaches.
 

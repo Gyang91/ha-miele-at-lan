@@ -63,13 +63,15 @@ def test_an_appliance_that_once_fails_to_verify_is_never_enforced_this_run() -> 
     assert reports == []
 
 
-def test_an_exact_repeat_is_dropped_silently() -> None:
-    """It carries nothing new, so there is nothing to poll for or report."""
+def test_an_exact_repeat_is_dropped_and_reported_for_a_poll() -> None:
+    """A repeat may be real: A -> B -> A within the Date's one second sends the
+    first push again byte for byte. Dropped alone it would leave B showing,
+    so it is reported, and the appliance is polled."""
     trust, reports = _trust()
     _earn(trust)
 
     assert trust.check(WASHER, verified=True, signature="sig5") == REJECTED_REPLAY
-    assert reports == []
+    assert reports == [(WASHER, REJECTED_REPLAY)]
     assert trust.state(WASHER)["rejected"] == {REJECTED_REPLAY: 1}
 
 

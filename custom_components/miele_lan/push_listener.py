@@ -30,7 +30,7 @@ import re
 import socket
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from email.utils import format_datetime
+from email.utils import format_datetime, parsedate_to_datetime
 from typing import Any
 
 from aiohttp import web
@@ -206,6 +206,17 @@ def push_signature_variant(
                     if hmac.compare_digest(expected, sig):
                         return ",".join((host_label, ctype_label, accept_label, body_label))
     return None
+
+
+def _date_offset(date: str) -> float | None:
+    """Seconds the push's Date header is ahead of local time; None if unreadable."""
+    try:
+        sent = parsedate_to_datetime(date)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if sent.tzinfo is None:
+        return None
+    return round((sent - dt.datetime.now(dt.UTC)).total_seconds(), 1)
 
 
 class MielePushListener:
@@ -469,6 +480,13 @@ class MielePushListener:
             }
             _LOGGER.debug("push signature matched no known form on %s", request.path)
             return False
+        offset = _date_offset(headers.get("Date", ""))
+        if offset is not None:
+            # Data for a freshness rule: how far each module's clock is off.
+            # Only from a verified push, whose Date was signed.
+            seen = peer.setdefault("date_offset_s", {"min": offset, "max": offset})
+            seen.update(last=offset, min=min(seen["min"], offset), max=max(seen["max"], offset))
+            _LOGGER.debug("push Date is %+.0f s from local time", offset)
         first = variant not in stats["matched"]
         stats["matched"][variant] = stats["matched"].get(variant, 0) + 1
         if first:

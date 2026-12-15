@@ -74,6 +74,7 @@ from .push_listener import (
     detect_lan_ip_toward,
     resolve_advertise_ip,
 )
+from .push_trust import REJECTED_REPLAY
 from .runtime import MieleLanConfigEntry, MieleLanRuntimeData
 from .services import async_remove_services, async_setup_services
 
@@ -337,13 +338,18 @@ async def _async_setup_cloud(
     rejected_issue_id = f"push_rejected_{entry.entry_id}"
 
     def _on_push_rejected(fab: str, reason: str) -> None:
-        """A push from `fab` did not verify: poll it now, and tell the user."""
+        """A push from `fab` was not acted on: poll it now. Tell the user only
+        when its signature did not verify; a repeat may be a real one."""
         coordinator = runtime.coordinators.get(fab)
+        if reason == REJECTED_REPLAY:
+            if coordinator is not None:
+                coordinator.repeated_push_dropped()
+            return
         if coordinator is not None:
             coordinator.push_rejected()
         appliance = (
             coordinator.device_type.name.replace("_", " ").capitalize()
-            if coordinator is not None and coordinator.device_type is not None
+            if coordinator is not None
             else "Miele appliance"
         )
         ir.async_create_issue(

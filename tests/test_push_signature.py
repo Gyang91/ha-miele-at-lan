@@ -113,3 +113,15 @@ def test_a_failing_check_never_raises() -> None:
     assert listener.signature_checks["checked"] == 0
 
 
+
+
+def test_how_far_the_module_clock_is_off_is_recorded() -> None:
+    import datetime as dt
+    from email.utils import format_datetime
+
+    from custom_components.miele_lan.push_listener import _date_offset
+
+    ahead = format_datetime(dt.datetime.now(dt.UTC) + dt.timedelta(seconds=30), usegmt=True)
+    assert 28 <= _date_offset(ahead) <= 31
+    assert _date_offset("not a date") is None
+    assert _date_offset("") is None
