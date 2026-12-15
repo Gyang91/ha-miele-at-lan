@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.30.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.29.2...v1.30.0) (2026-12-15)
+
+
+### Features
+
+* **diagnostics:** Report each optional read, the 2/1585 values, and hide appliance names ([50f330b](https://github.com/Gyang91/ha-miele-at-lan/commit/50f330b9454eaca34e81ffed26cfd2d7625ecec5))
+
+
+### Bug Fixes
+
+* **push:** Poll after a dropped repeat, and record how far module clocks are off ([b279f11](https://github.com/Gyang91/ha-miele-at-lan/commit/b279f11c5e9c8cf7d79e3a4101e2430572242db9))
+* **repairs:** Keep the serial number out of repair issue ids ([07557be](https://github.com/Gyang91/ha-miele-at-lan/commit/07557be82ecf60cace7eba7086235a02f0c56781))
+* **repairs:** Remove the old serial-number issue id of an appliance that still fails ([3f25370](https://github.com/Gyang91/ha-miele-at-lan/commit/3f253708eae9bbd2c793020df2d239851a88d6c1))
+
 ## [1.29.2](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.29.1...v1.29.2) (2026-12-14)
 
 
