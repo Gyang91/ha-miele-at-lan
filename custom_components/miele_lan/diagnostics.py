@@ -96,11 +96,12 @@ async def async_get_config_entry_diagnostics(
         )
     # A stable order that names no appliance: by type, then model.
     appliances.sort(key=lambda a: (a["device_type"], str(a["ident"].get("tech_type", ""))))
+    # Signature checks are listed per appliance by its type, never by its
+    # serial number.
+    names = {fab: c.device_type.name for fab, c in coordinators.items()}
     listener = runtime.listener if runtime else None
     checks = None
     if listener is not None:
-        # Per appliance by its type, never by its serial number.
-        names = {fab: c.device_type.name for fab, c in coordinators.items()}
         checks = {
             **{k: v for k, v in listener.signature_checks.items() if k != "by_appliance"},
             "by_appliance": sorted([
@@ -113,6 +114,20 @@ async def async_get_config_entry_diagnostics(
                 for fab, counts in listener.signature_checks.get("by_appliance", {}).items()
             ], key=lambda a: a["appliance"]),
         }
+    guard = getattr(runtime, "answer_guard", None)
+    answer_checks = None
+    if guard is not None:
+        answer_checks = sorted(
+            (
+                {
+                    "appliance": names.get(fab, "NOT_SET_UP"),
+                    **counts,
+                    **guard.trust.state(fab),
+                }
+                for fab, counts in guard.checks.items()
+            ),
+            key=lambda a: a["appliance"],
+        )
     return {
         "entry": {
             "data": async_redact_data(dict(entry.data), TO_REDACT),
@@ -120,4 +135,7 @@ async def async_get_config_entry_diagnostics(
         },
         "appliances": appliances,
         "push_signature_checks": checks,
+        # Per appliance: which form its answers' signatures matched,
+        # "mismatched", "unsigned", and whether they are checked yet.
+        "answer_signature_checks": answer_checks,
     }

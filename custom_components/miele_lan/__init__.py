@@ -74,7 +74,8 @@ from .push_listener import (
     detect_lan_ip_toward,
     resolve_advertise_ip,
 )
-from .push_trust import REJECTED_REPLAY, RememberedTrust
+from .answer_check import AnswerGuard
+from .push_trust import REJECTED_REPLAY, PushTrust, RememberedTrust
 from .runtime import MieleLanConfigEntry, MieleLanRuntimeData
 from .services import async_remove_services, async_setup_services
 
@@ -342,15 +343,24 @@ async def _async_setup_cloud(
     def _on_push_rejected(fab: str, reason: str) -> None:
         """A push from `fab` was not acted on: poll it now. Tell the user only
         when its signature did not verify; a repeat may be a real one."""
-        nonlocal rejected_this_run
         coordinator = runtime.coordinators.get(fab)
         if reason == REJECTED_REPLAY:
             if coordinator is not None:
                 coordinator.repeated_push_dropped()
             return
-        rejected_this_run = True
         if coordinator is not None:
             coordinator.push_rejected()
+        _raise_rejected_repair(fab)
+
+    def _on_answer_rejected(fab: str, reason: str) -> None:
+        """An answer from `fab` did not verify: the read that got it failed
+        (answer_check.py), so nothing it said is shown. Tell the user."""
+        _raise_rejected_repair(fab)
+
+    def _raise_rejected_repair(fab: str) -> None:
+        nonlocal rejected_this_run
+        rejected_this_run = True
+        coordinator = runtime.coordinators.get(fab)
         appliance = (
             coordinator.device_type.name.replace("_", " ").capitalize()
             if coordinator is not None
@@ -367,6 +377,26 @@ async def _async_setup_cloud(
             translation_key="push_rejected",
             translation_placeholders={"appliance": appliance},
         )
+
+    # The appliances' answers are checked like their pushes, with trust of
+    # their own, also remembered across restarts (answer_check.py).
+    remembered_answer_trust = RememberedTrust(hass, entry.entry_id, "answer_trust")
+    answer_trusted = await remembered_answer_trust.async_load()
+
+    def _on_answer_trust_change(now_trusted: frozenset[str]) -> None:
+        hass.async_create_task(remembered_answer_trust.async_save(now_trusted))
+
+    answer_guard = AnswerGuard(
+        bytes.fromhex(group_key),
+        PushTrust(
+            _on_answer_rejected,
+            trusted=answer_trusted,
+            on_change=_on_answer_trust_change,
+            drop_repeats=False,
+            what="poll answer",
+        ),
+    )
+    runtime.answer_guard = answer_guard
 
     # With push updates switched off in the options there is no listener and
     # nothing is registered on the appliances: they are only polled (#104).
@@ -482,6 +512,7 @@ async def _async_setup_cloud(
                 group_id_hex=group_id,
                 group_key_hex=group_key,
                 route=ed.fab,
+                answer_guard=answer_guard,
             )
             await client.__aenter__()
             runtime.clients.append(client)
@@ -671,6 +702,7 @@ async def _async_setup_cloud(
 
         client = MieleLanClient.from_hex(
             host=ed.host_ip, group_id_hex=group_id, group_key_hex=group_key, route=fab,
+            answer_guard=answer_guard,
         )
         await client.__aenter__()
         try:
@@ -851,6 +883,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     finally:
         await remembered_addresses.async_remove()
         await RememberedTrust(hass, entry.entry_id).async_remove()
+        await RememberedTrust(hass, entry.entry_id, "answer_trust").async_remove()
 
 
 async def _async_remove_registrations(

@@ -41,6 +41,10 @@ class _Listener:
 
 
 class _Client:
+    def __init__(self, **kwargs) -> None:
+        # What setup built it with, e.g. its answer_guard.
+        self.built_with = kwargs
+
     async def __aenter__(self):
         return self
 
@@ -52,6 +56,7 @@ class _Coordinator:
     def __init__(self, hass, entry, client, *, fab, enrollment) -> None:
         self.fab = fab
         self.host_ip = enrollment.host_ip
+        self.client = client
         self.device_type = MieleAppliance.WASHING_MACHINE
         # What a rejected or repeated push asked of it.
         self.calls: list[str] = []
@@ -162,7 +167,7 @@ def run_setup(
     monkeypatch.setattr(miele_lan, "cleanup_stale_subscriptions", cleanup)
     monkeypatch.setattr(miele_lan, "async_get_clientsession", lambda hass: None)
     monkeypatch.setattr(
-        miele_lan.MieleLanClient, "from_hex", classmethod(lambda cls, **kw: _Client())
+        miele_lan.MieleLanClient, "from_hex", classmethod(lambda cls, **kw: _Client(**kw))
     )
     monkeypatch.setattr(miele_lan, "MieleLanCoordinator", _Coordinator)
 

@@ -594,9 +594,15 @@ class MieleLanClient:
         route: str,
         *,
         timeout: float = 10.0,
+        answer_guard: Any = None,
     ) -> "MieleLanClient":
-        """Build a client from hex credentials and a known device route."""
+        """Build a client from hex credentials and a known device route.
+
+        `answer_guard` checks the signature of every answer
+        (answer_check.AnswerGuard); only the coordinators' clients get one.
+        """
         client = MieleTransport.from_hex(host, group_id_hex, group_key_hex, timeout=timeout)
+        client.answer_guard = answer_guard
         return cls(client, route)
 
     async def __aenter__(self) -> "MieleLanClient":
