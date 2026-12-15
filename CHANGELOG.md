@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.32.0...v1.33.0) (2026-12-15)
+
+
+### Features
+
+* **tools:** Find how appliances sign their answers from a packet capture ([1cfded2](https://github.com/Gyang91/ha-miele-at-lan/commit/1cfded25a09d775418c939904e50a1958ca6a2d4))
+
 ## [1.32.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.31.0...v1.32.0) (2026-12-15)
 
 
