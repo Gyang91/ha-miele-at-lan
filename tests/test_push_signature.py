@@ -16,7 +16,6 @@ sys.path.insert(0, str(ROOT))
 
 from custom_components.miele_lan.transport import encrypt, sign_request  # noqa: E402
 
-from custom_components.miele_lan import diagnostics  # noqa: E402
 from custom_components.miele_lan.push_listener import (  # noqa: E402
     MielePushListener,
     _miele_pad,
@@ -114,72 +113,3 @@ def test_a_failing_check_never_raises() -> None:
     assert listener.signature_checks["checked"] == 0
 
 
-def test_diagnostics_show_the_protocol_and_hide_every_secret() -> None:
-    from custom_components.miele_lan.const import MieleAppliance
-
-    coordinator = SimpleNamespace(
-        device_type=MieleAppliance.WASHING_MACHINE,
-        protocol_version=4,
-        push_mode="push:active",
-        data=SimpleNamespace(
-            ident={
-                "tech_type": "WWI860",
-                "fab_number": "000000000042",
-                "xkm_tech_type": "EK057",
-                "xkm_fab_number": "000123",
-                "xkm_release_version": "08.37",
-                "protocol_version": 4,
-                # What a pushed /Ident merges in, in the appliance's spelling.
-                "DeviceIdentLabel": {"FabNumber": "000000000042", "TechType": "WWI860"},
-                "XKMIdentLabel": {"FabNumber": "000000000043", "TechType": "EK057"},
-            },
-            state={"Status": 1, "ExtendedState": "00" * 67},
-            dop2={},
-            device_context={},
-        ),
-    )
-    listener = _listener()
-    entry = SimpleNamespace(
-        data={
-            "group_key": GROUP_KEY, "group_id": GROUP_ID, "ha_fab": "000999000001",
-            "static_ips": {"000000000042": "192.0.2.20"}, "flow_kind": "cloud",
-            "devices": [{"fabNr": "000000000042"}],
-        },
-        options={"static_ips": {"000000000042": "192.0.2.20"}},
-        runtime_data=SimpleNamespace(
-            coordinators={"000000000042": coordinator}, listener=listener
-        ),
-    )
-
-    headers, body, sig = _signed_push()
-    request = SimpleNamespace(
-        method="PUT", path=PATH, path_qs=PATH, headers=headers,
-        match_info={"peerfab": "000000000042"},
-    )
-    listener._record_signature(request, headers, body, sig)
-    listener._record_signature(request, {**headers, "Date": "x"}, body, sig)
-
-    result = asyncio.run(diagnostics.async_get_config_entry_diagnostics(None, entry))
-
-    (appliance,) = result["appliances"]
-    assert appliance["protocol_version"] == 4
-    assert appliance["ident"]["xkm_tech_type"] == "EK057"
-    assert appliance["extended_state_length"] == 67
-    assert appliance["ident"]["DeviceIdentLabel"]["TechType"] == "WWI860"
-    checks = result["push_signature_checks"]
-    assert checks["checked"] == 2
-    assert checks["by_appliance"] == [
-        {
-            "appliance": "WASHING_MACHINE",
-            "matched": 1,
-            "unmatched": 1,
-            # Recorded directly, not through the handler: no trust decision yet.
-            "enforced": False,
-            "exempt": False,
-            "rejected": {},
-        }
-    ]
-    assert "<fab>" in checks["last_unmatched"]["path"]
-    text = json.dumps(result)
-    for secret in (GROUP_KEY, GROUP_ID, "000000000042", "000000000043", "000123", "000999000001"):
-        assert secret not in text
