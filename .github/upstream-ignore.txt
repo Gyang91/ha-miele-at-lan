@@ -110,3 +110,6 @@ db0b31b730b3ce7fba8c7e712a3d26681b8669f7 release v1.44.2
 1126e75679b2d734ad7724e387ad437df91defd0 README only: the fork's footnote 1 says the same (lifetime or programme sensor on the Energy dashboard, not both)
 3b189723ba5de9ded221c0a365566d75c8e79bc1 README only: the fork's README has no smart-plug advice
 d93925a1980a36e5ea002ad08336e18330c1ccdd last-programme sensors from DWTDWM attrs 3/4: those hold the running programme on an EK037 dryer and the previous one on a WCI660, so the fork reads prog fields 10/11 (32dba33 port) and adds no "last programme" sensor
+7af636656b15daefb54736f05d9315aaecc1bfd0 release v1.48.0
+08edd590d5714d437850f1cee63936e927814b3a README only: the fork's extractor section already says it cannot be changed from Home Assistant nor the Miele app
+5f548375af6925a2dfb6596d1313faff1249afe6 release v1.49.0
