@@ -61,6 +61,7 @@ from .enrollment_report import (
     LEGACY_ISSUE_ID_PREFIX,
     FailedDevice,
     issue_id,
+    issue_ids,
     issue_translation_placeholders,
     summary_line,
 )
@@ -558,7 +559,8 @@ async def _async_setup_cloud(
         )
     # Only an appliance that set up is known to be fine again.
     for fab in runtime.coordinators:
-        ir.async_delete_issue(hass, DOMAIN, issue_id(entry.entry_id, fab))
+        for stale in issue_ids(entry.entry_id, fab):
+            ir.async_delete_issue(hass, DOMAIN, stale)
 
     # Released by Home Assistant itself when the entry unloads.
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
@@ -671,7 +673,8 @@ async def _async_setup_cloud(
         runtime.address_sources[fab] = (
             "configured" if merged_static_ips.get(fab) == ed.host_ip else "discovered"
         )
-        ir.async_delete_issue(hass, DOMAIN, issue_id(entry.entry_id, fab))
+        for stale in issue_ids(entry.entry_id, fab):
+            ir.async_delete_issue(hass, DOMAIN, stale)
         entry.async_create_background_task(
             hass, _cleanup(ed), f"{DOMAIN} stale-subscription cleanup {fab}"
         )
@@ -817,7 +820,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
             | set(configured_addresses(entry))
         )
         for fab in sorted(f for f in known_fabs if f):
-            ir.async_delete_issue(hass, DOMAIN, issue_id(entry.entry_id, fab))
+            for stale in issue_ids(entry.entry_id, fab):
+                ir.async_delete_issue(hass, DOMAIN, stale)
         await _async_remove_registrations(hass, entry, remembered)
     finally:
         await remembered_addresses.async_remove()
