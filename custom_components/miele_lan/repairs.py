@@ -13,12 +13,11 @@ PUSH_REJECTED_PREFIX = "push_rejected_"
 
 
 class ForgetPushTrustFlow(ConfirmRepairFlow):
-    """Confirm, then forget which appliances' signatures are checked.
+    """Confirm, then forget which appliances' push signatures are checked.
 
-    For an appliance whose firmware now signs differently: every push of it
-    is rejected (it is polled instead), or every answer (it shows as
-    unavailable). Forgetting lets it earn trust again, or be exempted by its
-    first message that does not verify.
+    For an appliance whose firmware now signs its pushes differently: every
+    push of it is rejected, and it is polled instead. Forgetting lets it earn
+    trust again, or be exempted by its first push that does not verify.
     """
 
     def __init__(self, entry_id: str) -> None:
@@ -28,18 +27,12 @@ class ForgetPushTrustFlow(ConfirmRepairFlow):
         if user_input is not None:
             entry = self.hass.config_entries.async_get_entry(self._entry_id)
             runtime = getattr(entry, "runtime_data", None) if entry is not None else None
-            # Pushes and poll answers alike; each on_change stores the now
-            # empty set. What is not loaded is forgotten in its store.
             listener = getattr(runtime, "listener", None)
             if listener is not None:
+                # Its on_change stores the now empty set.
                 listener.trust.forget()
             else:
                 await RememberedTrust(self.hass, self._entry_id).async_remove()
-            guard = getattr(runtime, "answer_guard", None)
-            if guard is not None:
-                guard.trust.forget()
-            else:
-                await RememberedTrust(self.hass, self._entry_id, "answer_trust").async_remove()
         return await super().async_step_confirm(user_input)
 
 

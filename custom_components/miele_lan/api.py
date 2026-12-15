@@ -598,7 +598,7 @@ class MieleLanClient:
     ) -> "MieleLanClient":
         """Build a client from hex credentials and a known device route.
 
-        `answer_guard` checks the signature of every answer
+        `answer_guard` counts how every answer is signed, never refusing one
         (answer_check.AnswerGuard); only the coordinators' clients get one.
         """
         client = MieleTransport.from_hex(host, group_id_hex, group_key_hex, timeout=timeout)

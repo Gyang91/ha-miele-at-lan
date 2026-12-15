@@ -247,8 +247,8 @@ class MieleTransport:
         # small embedded web server, and a poll, a push-triggered refresh and
         # a button press can otherwise reach it at the same moment.
         self._lock = asyncio.Lock()
-        # Checks the signature of answers (answer_check.AnswerGuard); None
-        # for the short-lived clients of enrollment and removal.
+        # Counts how answers are signed (answer_check.AnswerGuard); None for
+        # the short-lived clients of enrollment and removal.
         self.answer_guard: Any = None
 
     @classmethod
@@ -428,7 +428,12 @@ class MieleTransport:
                 if status == 204 or not raw:
                     return status, b""
                 if self.answer_guard is not None:
-                    self.answer_guard.check(resource, status, resp.headers, raw)
+                    # Only counts (answer_check.py); a fault in it must never
+                    # cost a reading.
+                    try:
+                        self.answer_guard.check(resource, status, resp.headers, raw)
+                    except Exception:  # noqa: BLE001
+                        _LOGGER.debug("answer signature check failed", exc_info=True)
                 try:
                     return status, _plain_body(raw, sig_header, self.group_key, resource)
                 except (ValueError, IndexError) as exc:
