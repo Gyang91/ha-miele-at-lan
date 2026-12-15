@@ -80,15 +80,7 @@ class PushTrust:
         *,
         trusted: Iterable[str] = (),
         on_change: Callable[[frozenset[str]], None] | None = None,
-        drop_repeats: bool = True,
-        what: str = "push",
     ) -> None:
-        # What is checked, for the log: "push" or "poll answer".
-        self._what = what
-        # Whether an exact repeat of a recent signature is rejected. Right
-        # for pushes; not for poll answers (answer_check.py), where two
-        # polls in the same second can get the same answer, signature too.
-        self._drop_repeats = drop_repeats
         # Appliances that earned trust in an earlier run are checked at once.
         self._appliances: dict[str, _Appliance] = {
             fab: _Appliance(trusted=True) for fab in trusted
@@ -129,8 +121,6 @@ class PushTrust:
             return None
         if not verified:
             return self._reject(fab, appliance, REJECTED_SIGNATURE)
-        if not self._drop_repeats:
-            return None
         if signature in appliance.recent:
             return self._reject(fab, appliance, REJECTED_REPLAY)
         appliance.recent.append(signature)
@@ -140,9 +130,9 @@ class PushTrust:
         if not verified:
             if not appliance.exempt:
                 _LOGGER.info(
-                    "[%s] a %s did not match a known signature form; this "
-                    "appliance's %ss are not checked until the next start",
-                    fab, self._what, self._what,
+                    "[%s] a push did not match a known signature form; this "
+                    "appliance's pushes are not checked until the next start",
+                    fab,
                 )
             appliance.exempt = True
             appliance.verified_in_a_row = 0
@@ -150,9 +140,7 @@ class PushTrust:
         appliance.verified_in_a_row += 1
         if not appliance.exempt and appliance.verified_in_a_row >= TRUST_AFTER:
             appliance.trusted = True
-            _LOGGER.info(
-                "[%s] %ss verified; rejecting those whose signature does not", fab, self._what
-            )
+            _LOGGER.info("[%s] pushes verified; rejecting unsigned and repeated pushes", fab)
             self._changed()
 
     def _reject(self, fab: str, appliance: _Appliance, reason: str) -> str:
@@ -160,7 +148,7 @@ class PushTrust:
         if reason == REJECTED_REPLAY:
             _LOGGER.debug("[%s] dropped an exact repeat of a recent push; polling instead", fab)
         else:
-            _LOGGER.warning("[%s] %s rejected: its signature does not verify", fab, self._what)
+            _LOGGER.warning("[%s] push rejected: its signature does not verify", fab)
         if self._on_reject is not None:
             try:
                 self._on_reject(fab, reason)
@@ -182,7 +170,8 @@ class RememberedTrust:
     """Which appliances of one entry have earned trust, across restarts."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str, kind: str = "push_trust") -> None:
-        # `kind`: "push_trust" for pushes, "answer_trust" for poll answers.
+        # `kind`: "push_trust" for pushes; "answer_trust" only names the
+        # store of poll-answer trust that 1.32.0-1.33.0 kept, to remove it.
         self._store: Store[list[str]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.{kind}"
         )

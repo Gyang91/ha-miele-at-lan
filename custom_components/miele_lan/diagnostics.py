@@ -119,12 +119,8 @@ async def async_get_config_entry_diagnostics(
     if guard is not None:
         answer_checks = sorted(
             (
-                {
-                    "appliance": names.get(fab, "NOT_SET_UP"),
-                    **counts,
-                    **guard.trust.state(fab),
-                }
-                for fab, counts in guard.checks.items()
+                {"appliance": names.get(fab, "NOT_SET_UP"), "by_kind": by_kind}
+                for fab, by_kind in guard.checks.items()
             ),
             key=lambda a: a["appliance"],
         )
@@ -135,7 +131,8 @@ async def async_get_config_entry_diagnostics(
         },
         "appliances": appliances,
         "push_signature_checks": checks,
-        # Per appliance: which form its answers' signatures matched,
-        # "mismatched", "unsigned", and whether they are checked yet.
+        # Per appliance and kind of answer (State, Ident, DOP2, ...): how many
+        # matched each signature form, "mismatched" or "unsigned". Only
+        # counted; no answer is refused (answer_check.py).
         "answer_signature_checks": answer_checks,
     }

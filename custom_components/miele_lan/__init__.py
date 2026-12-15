@@ -75,7 +75,7 @@ from .push_listener import (
     resolve_advertise_ip,
 )
 from .answer_check import AnswerGuard
-from .push_trust import REJECTED_REPLAY, PushTrust, RememberedTrust
+from .push_trust import REJECTED_REPLAY, RememberedTrust
 from .runtime import MieleLanConfigEntry, MieleLanRuntimeData
 from .services import async_remove_services, async_setup_services
 
@@ -343,24 +343,15 @@ async def _async_setup_cloud(
     def _on_push_rejected(fab: str, reason: str) -> None:
         """A push from `fab` was not acted on: poll it now. Tell the user only
         when its signature did not verify; a repeat may be a real one."""
+        nonlocal rejected_this_run
         coordinator = runtime.coordinators.get(fab)
         if reason == REJECTED_REPLAY:
             if coordinator is not None:
                 coordinator.repeated_push_dropped()
             return
+        rejected_this_run = True
         if coordinator is not None:
             coordinator.push_rejected()
-        _raise_rejected_repair(fab)
-
-    def _on_answer_rejected(fab: str, reason: str) -> None:
-        """An answer from `fab` did not verify: the read that got it failed
-        (answer_check.py), so nothing it said is shown. Tell the user."""
-        _raise_rejected_repair(fab)
-
-    def _raise_rejected_repair(fab: str) -> None:
-        nonlocal rejected_this_run
-        rejected_this_run = True
-        coordinator = runtime.coordinators.get(fab)
         appliance = (
             coordinator.device_type.name.replace("_", " ").capitalize()
             if coordinator is not None
@@ -378,24 +369,12 @@ async def _async_setup_cloud(
             translation_placeholders={"appliance": appliance},
         )
 
-    # The appliances' answers are checked like their pushes, with trust of
-    # their own, also remembered across restarts (answer_check.py).
-    remembered_answer_trust = RememberedTrust(hass, entry.entry_id, "answer_trust")
-    answer_trusted = await remembered_answer_trust.async_load()
-
-    def _on_answer_trust_change(now_trusted: frozenset[str]) -> None:
-        hass.async_create_task(remembered_answer_trust.async_save(now_trusted))
-
-    answer_guard = AnswerGuard(
-        bytes.fromhex(group_key),
-        PushTrust(
-            _on_answer_rejected,
-            trusted=answer_trusted,
-            on_change=_on_answer_trust_change,
-            drop_repeats=False,
-            what="poll answer",
-        ),
-    )
+    # The appliances' answers are checked and counted, never refused: how
+    # they sign is not confirmed by a real appliance yet (answer_check.py).
+    # 1.32.0-1.33.0 refused answers once an appliance had earned trust; that
+    # trust is dropped, so nothing it learned is acted on.
+    await RememberedTrust(hass, entry.entry_id, "answer_trust").async_remove()
+    answer_guard = AnswerGuard(bytes.fromhex(group_key))
     runtime.answer_guard = answer_guard
 
     # With push updates switched off in the options there is no listener and
