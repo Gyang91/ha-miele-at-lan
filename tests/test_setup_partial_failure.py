@@ -343,6 +343,9 @@ def test_only_an_appliance_that_set_up_has_its_issue_deleted(monkeypatch) -> Non
     # This fork also clears the push_rejected repair of the run before.
     assert sorted(DELETED_ISSUES) == sorted([
         "push_rejected_entry1", "unenrolled_devices_entry1", *issue_ids("entry1", GOOD),
+        # FLAKY still fails: only its issue under the id with its fab number
+        # goes, so the diagnostics file holds no serial number.
+        issue_ids("entry1", FLAKY)[1],
     ])
     assert [i["issue_id"] for i in issues] == [issue_id("entry1", FLAKY)]
 
