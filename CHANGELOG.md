@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.1](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.33.0...v1.33.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **security:** Only count how answers are signed; never refuse one ([0cc4f54](https://github.com/Gyang91/ha-miele-at-lan/commit/0cc4f54811e0efe4c4bf807e09963a9b2e0ecdc5))
+
 ## [1.33.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.32.0...v1.33.0) (2026-12-15)
 
 
