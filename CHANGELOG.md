@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.31.0...v1.32.0) (2026-12-15)
+
+
+### Features
+
+* **security:** Check the signature of the appliance's answers to polls ([6405a9f](https://github.com/Gyang91/ha-miele-at-lan/commit/6405a9fdfcb7b3f0afaf66ffa0ae1b174741c4f8))
+
 ## [1.31.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.30.0...v1.31.0) (2026-12-15)
 
 
