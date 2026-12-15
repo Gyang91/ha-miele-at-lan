@@ -1,12 +1,14 @@
 """Diagnostics download: what each appliance reports, with every secret removed.
 
-Shows what decides which entities an appliance gets (protocol version, WiFi
+Shows what decides which entities an appliance gets (protocol version, Wi-Fi
 module, firmware, the raw /State including ExtendedState) and how the push
 channel behaves, including stage 1 of the push signature check.
 """
 
 from __future__ import annotations
 
+import dataclasses
+import enum
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -32,10 +34,31 @@ TO_REDACT = {
     CONF_DEVICES,
     "fab_number",
     "xkm_fab_number",
-    # The raw /Ident an appliance pushes is merged into `ident`, so its own
-    # spelling has to go too (DeviceIdentLabel / XKMIdentLabel).
+    # The name the user gave the appliance in the Miele app.
+    "device_name",
+    # A guard only: `ident` holds the normalised fields of
+    # MieleLanCoordinator._fetch_full_ident, never a raw /Ident with its
+    # DeviceIdentLabel / XKMIdentLabel, but it must stay out if one ever lands.
     "FabNumber",
 }
+
+
+def _json_safe(value: Any) -> Any:
+    """What the parsed DOP2 values look like, in a form JSON can hold."""
+    if isinstance(value, enum.Enum):
+        return value.name
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return _json_safe(dataclasses.asdict(value))
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        items = [_json_safe(v) for v in value]
+        return sorted(items, key=repr) if isinstance(value, (set, frozenset)) else items
+    if isinstance(value, (bytes, bytearray)):
+        return value.hex()
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    return repr(value)
 
 
 def _extended_state_length(state: dict[str, Any]) -> int | None:
@@ -53,36 +76,34 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return the diagnostics for one household."""
     runtime = getattr(entry, "runtime_data", None)
+    coordinators = runtime.coordinators if runtime else {}
     appliances = []
-    for fab, coordinator in (runtime.coordinators.items() if runtime else []):
+    for fab, coordinator in coordinators.items():
         data = coordinator.data
         appliances.append(
             {
                 # Where setup took its address from (addresses.py).
                 "address_source": getattr(runtime, "address_sources", {}).get(fab),
-                "device_type": coordinator.device_type.name
-                if coordinator.device_type is not None
-                else None,
+                "device_type": coordinator.device_type.name,
                 "protocol_version": coordinator.protocol_version,
                 "push_mode": coordinator.push_mode,
                 "ident": async_redact_data(data.ident, TO_REDACT),
                 "state": data.state,
                 "extended_state_length": _extended_state_length(data.state),
-                "dop2_leaves": sorted(str(key) for key in data.dop2),
-                "device_context_keys": sorted(str(key) for key in data.device_context),
+                "dop2_leaves": coordinator.leaf_status(),
+                "device_context": _json_safe(data.device_context),
             }
         )
+    # A stable order that names no appliance: by type, then model.
+    appliances.sort(key=lambda a: (a["device_type"], str(a["ident"].get("tech_type", ""))))
     listener = runtime.listener if runtime else None
     checks = None
     if listener is not None:
         # Per appliance by its type, never by its serial number.
-        names = {
-            fab: (c.device_type.name if c.device_type is not None else "UNKNOWN")
-            for fab, c in (runtime.coordinators.items() if runtime else [])
-        }
+        names = {fab: c.device_type.name for fab, c in coordinators.items()}
         checks = {
             **{k: v for k, v in listener.signature_checks.items() if k != "by_appliance"},
-            "by_appliance": [
+            "by_appliance": sorted([
                 {
                     "appliance": names.get(fab, "NOT_SET_UP"),
                     **counts,
@@ -90,7 +111,7 @@ async def async_get_config_entry_diagnostics(
                     **listener.trust.state(fab),
                 }
                 for fab, counts in listener.signature_checks.get("by_appliance", {}).items()
-            ],
+            ], key=lambda a: a["appliance"]),
         }
     return {
         "entry": {
