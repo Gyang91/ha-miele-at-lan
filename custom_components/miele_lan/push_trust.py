@@ -13,14 +13,21 @@ cost a real push:
   so an appliance that signs differently (another model, a firmware update)
   is never rejected.
 * A trusted appliance's push is rejected when its signature does not verify,
-  or when it repeats a recent push exactly. An exact repeat carries nothing
-  new, so dropping it loses nothing, and no clock has to be compared.
+  or when it repeats a recent push exactly.
 
-Only a push whose signature does not verify is reported to `on_reject`,
-which makes the appliance's coordinator poll at once instead of waiting for
-pushes, and raises a repair. A dropped repeat is only counted: it carries
-nothing new (an appliance may well resend a push), so there is nothing to
-catch up on and nothing for the user to do.
+Both are reported to `on_reject`, which polls the appliance at once. A push
+whose signature does not verify also raises a repair. A repeat is not
+necessarily a replay: the signed Date has one-second resolution, so an
+appliance that goes A -> B -> A within a second sends the first push again,
+byte for byte. Dropping it alone would leave B showing; the poll puts the
+real state back, and costs at most one debounced request.
+
+What this does not do (from the upstream review): a push captured before
+the last restart, or more than RECENT_SIGNATURES pushes ago, still verifies,
+since the Date is signed but not checked for freshness (module clocks are
+not reliable enough yet; the listener records how far they are off). Trust
+is earned anew after every start, and one push that does not verify before
+that exempts the appliance for the run.
 """
 
 from __future__ import annotations
@@ -91,9 +98,9 @@ class PushTrust:
     def _reject(self, fab: str, appliance: _Appliance, reason: str) -> str:
         appliance.rejected[reason] = appliance.rejected.get(reason, 0) + 1
         if reason == REJECTED_REPLAY:
-            _LOGGER.debug("[%s] dropped an exact repeat of a recent push", fab)
-            return reason
-        _LOGGER.warning("[%s] push rejected: its signature does not verify", fab)
+            _LOGGER.debug("[%s] dropped an exact repeat of a recent push; polling instead", fab)
+        else:
+            _LOGGER.warning("[%s] push rejected: its signature does not verify", fab)
         if self._on_reject is not None:
             try:
                 self._on_reject(fab, reason)

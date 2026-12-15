@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType, SimpleNamespace
 
 import custom_components.miele_lan as miele_lan
+from custom_components.miele_lan.const import MieleAppliance
 from custom_components.miele_lan.enrollment import (
     EnrolledDevice,
     EnrollmentResult,
@@ -25,8 +26,12 @@ DRYER = "000000000042"
 
 
 class _Listener:
+    # What the last setup passed in, e.g. its on_reject handler.
+    last_kwargs: dict = {}
+
     def __init__(self, **kwargs) -> None:
         self.hostname = "Miele-fakehost.local."
+        _Listener.last_kwargs = kwargs
 
     async def start(self) -> None:
         return None
@@ -47,6 +52,15 @@ class _Coordinator:
     def __init__(self, hass, entry, client, *, fab, enrollment) -> None:
         self.fab = fab
         self.host_ip = enrollment.host_ip
+        self.device_type = MieleAppliance.WASHING_MACHINE
+        # What a rejected or repeated push asked of it.
+        self.calls: list[str] = []
+
+    def push_rejected(self) -> None:
+        self.calls.append("push_rejected")
+
+    def repeated_push_dropped(self) -> None:
+        self.calls.append("repeated_push_dropped")
 
     async def async_config_entry_first_refresh(self) -> None:
         return None

@@ -103,7 +103,11 @@ async def test_diagnostics_show_the_protocol_and_hide_every_secret(new_coordinat
     assert appliance["address_source"] == "configured"
     checks = result["push_signature_checks"]
     assert checks["checked"] == 2
-    assert checks["by_appliance"] == [
+    (by_appliance,) = checks["by_appliance"]
+    # How far the module's clock is off, from the verified push's signed Date.
+    offset = by_appliance.pop("date_offset_s")
+    assert offset["min"] == offset["max"] == offset["last"]
+    assert [by_appliance] == [
         {
             "appliance": "WASHING_MACHINE",
             "matched": 1,
