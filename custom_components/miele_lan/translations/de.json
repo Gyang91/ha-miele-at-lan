@@ -3691,7 +3691,14 @@
     },
     "push_rejected": {
       "title": "Miele@LAN hat eine Nachricht deines Geräts „{appliance}“ ignoriert",
-      "description": "Eine Statusmeldung deines Geräts „{appliance}“ kam mit einer Signatur an, die nicht zu deinem Miele-Haushaltsschlüssel passt. Miele@LAN hat sie deshalb nicht übernommen. Sie könnte verändert oder von einem anderen Gerät in deinem Netzwerk geschickt worden sein.\n\nEs fällt nichts aus: Miele@LAN fragt den Status stattdessen direkt beim Gerät ab (während eines Programms alle paar Sekunden), und die Miele-App ist nicht betroffen.\n\nWas tun:\n- Einmalig: nichts. Mit Neu laden der Integration (Einstellungen → Geräte & Dienste → Miele@LAN → ⋮ → Neu laden) verschwindet dieser Hinweis.\n- Wenn es immer wieder kommt: Diagnose herunterladen (gleiches Menü → Diagnose herunterladen) und melden. Signiert das Gerät nach einem Firmware-Update anders, werden seine Nachrichten nach dem Neu laden nicht mehr geprüft, und das wiederholt sich nicht."
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Miele@LAN hat eine Nachricht deines Geräts „{appliance}“ ignoriert",
+            "description": "Eine Statusmeldung deines Geräts „{appliance}“ kam mit einer Signatur an, die nicht zu deinem Miele-Haushaltsschlüssel passt. Miele@LAN hat sie deshalb nicht übernommen. Sie könnte verändert oder von einem anderen Gerät in deinem Netzwerk geschickt worden sein.\n\nEs fällt nichts aus: Miele@LAN fragt den Status stattdessen direkt beim Gerät ab (während eines Programms alle paar Sekunden), und die Miele-App ist nicht betroffen.\n\nWas tun:\n- Einmalig: nichts. Schließe diesen Hinweis mit Ignorieren oder lade die Integration neu; er kommt nur wieder, wenn es erneut passiert.\n- Wenn es nach einem Firmware-Update des Geräts immer wieder kommt, signiert die Firmware Nachrichten vermutlich anders. Wähle Absenden, um die Prüfung auszusetzen, bis die Nachrichten der Geräte wieder bestätigt werden.\n- Wenn es ohne Update immer wieder kommt: Diagnose herunterladen (Einstellungen → Geräte & Dienste → Miele@LAN → ⋮ → Diagnose herunterladen) und melden."
+          }
+        }
+      }
     }
   }
 }

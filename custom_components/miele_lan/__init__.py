@@ -74,7 +74,7 @@ from .push_listener import (
     detect_lan_ip_toward,
     resolve_advertise_ip,
 )
-from .push_trust import REJECTED_REPLAY
+from .push_trust import REJECTED_REPLAY, RememberedTrust
 from .runtime import MieleLanConfigEntry, MieleLanRuntimeData
 from .services import async_remove_services, async_setup_services
 
@@ -336,15 +336,19 @@ async def _async_setup_cloud(
         coord.apply_push(event)
 
     rejected_issue_id = f"push_rejected_{entry.entry_id}"
+    # Whether this run raised the push_rejected repair (see below).
+    rejected_this_run = False
 
     def _on_push_rejected(fab: str, reason: str) -> None:
         """A push from `fab` was not acted on: poll it now. Tell the user only
         when its signature did not verify; a repeat may be a real one."""
+        nonlocal rejected_this_run
         coordinator = runtime.coordinators.get(fab)
         if reason == REJECTED_REPLAY:
             if coordinator is not None:
                 coordinator.repeated_push_dropped()
             return
+        rejected_this_run = True
         if coordinator is not None:
             coordinator.push_rejected()
         appliance = (
@@ -356,7 +360,9 @@ async def _async_setup_cloud(
             hass,
             DOMAIN,
             rejected_issue_id,
-            is_fixable=False,
+            # Its fix forgets the remembered trust (repairs.py).
+            is_fixable=True,
+            data={"entry_id": entry.entry_id},
             severity=ir.IssueSeverity.WARNING,
             translation_key="push_rejected",
             translation_placeholders={"appliance": appliance},
@@ -367,6 +373,13 @@ async def _async_setup_cloud(
     push_enabled = entry.options.get(CONF_PUSH_UPDATES, True)
     listener: MielePushListener | None = None
     if push_enabled:
+        # Trust earned in earlier runs (push_trust.py): checked from the first push.
+        remembered_trust = RememberedTrust(hass, entry.entry_id)
+        trusted = await remembered_trust.async_load()
+
+        def _on_trust_change(now_trusted: frozenset[str]) -> None:
+            hass.async_create_task(remembered_trust.async_save(now_trusted))
+
         listener = MielePushListener(
             our_fab=ha_fab,
             group_id=group_id,
@@ -376,6 +389,8 @@ async def _async_setup_cloud(
             on_push=_on_push,
             zeroconf=shared_zc,
             on_reject=_on_push_rejected,
+            trusted=trusted,
+            on_trust_change=_on_trust_change,
         )
         runtime.listener = listener
         try:
@@ -531,11 +546,11 @@ async def _async_setup_cloud(
             "network blocks mDNS/multicast."
         )
 
-    # Trust in pushes is earned anew every run (push_trust.py), so a repair
-    # about rejected pushes belongs to the run that raised it. None can have
-    # been raised yet: pushes are only rejected after TRUST_AFTER verified
-    # ones, and they only start once the appliances are enrolled above.
-    ir.async_delete_issue(hass, DOMAIN, rejected_issue_id)
+    # A repair about rejected pushes belongs to the run that raised it. With
+    # trust remembered across restarts (push_trust.py), a push can already
+    # have been rejected since the appliances were enrolled above: keep that.
+    if not rejected_this_run:
+        ir.async_delete_issue(hass, DOMAIN, rejected_issue_id)
 
     failed = enrollment_result.failed + refresh_failed
     line = summary_line(len(runtime.coordinators), failed)
@@ -820,6 +835,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     failures are logged but never block removal.
     """
     ir.async_delete_issue(hass, DOMAIN, f"{LEGACY_ISSUE_ID_PREFIX}{entry.entry_id}")
+    ir.async_delete_issue(hass, DOMAIN, f"push_rejected_{entry.entry_id}")
     remembered_addresses = RememberedAddresses(hass, entry.entry_id)
     try:
         remembered = await remembered_addresses.async_load()
@@ -834,6 +850,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         await _async_remove_registrations(hass, entry, remembered)
     finally:
         await remembered_addresses.async_remove()
+        await RememberedTrust(hass, entry.entry_id).async_remove()
 
 
 async def _async_remove_registrations(

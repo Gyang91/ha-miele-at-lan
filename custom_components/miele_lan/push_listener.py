@@ -243,10 +243,12 @@ class MielePushListener:
         country_domain: str = DEFAULT_COUNTRY_DOMAIN,
         zeroconf: AsyncZeroconf | None = None,
         on_reject: Callable[[str, str], None] | None = None,
+        trusted: Iterable[str] = (),
+        on_trust_change: Callable[[frozenset[str]], None] | None = None,
     ) -> None:
         self._our_fab = our_fab
         # Stage 2: which pushes are acted on (push_trust.py).
-        self.trust = PushTrust(on_reject)
+        self.trust = PushTrust(on_reject, trusted=trusted, on_change=on_trust_change)
         self._group_id = group_id.upper()
         self._group_key = group_key
         self._host_ip = host_ip
