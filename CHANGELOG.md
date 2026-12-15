@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.31.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.30.0...v1.31.0) (2026-12-15)
+
+
+### Features
+
+* **sensor:** Show the extractor speed of KMDA7634 hobs ([67213aa](https://github.com/Gyang91/ha-miele-at-lan/commit/67213aac3ea1493d667dbb241805143c7c6f57f9))
+* **sensor:** Show the power level of hob zones in their icon ([e92568f](https://github.com/Gyang91/ha-miele-at-lan/commit/e92568f4b8aa50d547e239211aca693360049ade))
+
+
+### Bug Fixes
+
+* **push:** Remember which appliances' push signatures are trusted across restarts ([88bc620](https://github.com/Gyang91/ha-miele-at-lan/commit/88bc6209c1125271c6a4b78bead5ed2556a3a33c))
+
 ## [1.30.0](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.29.2...v1.30.0) (2026-12-15)
 
 
