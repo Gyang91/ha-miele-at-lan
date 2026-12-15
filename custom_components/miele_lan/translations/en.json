@@ -3691,7 +3691,14 @@
     },
     "push_rejected": {
       "title": "Miele@LAN ignored a message from your {appliance}",
-      "description": "A status message from your {appliance} arrived with a signature that does not match your Miele household key, so Miele@LAN did not act on it. It could have been altered or sent by another device on your network.\n\nNothing stops working: Miele@LAN asks the appliance for its status directly instead (every few seconds while a programme runs), and the Miele app is not affected.\n\nWhat to do:\n- Once: nothing. You can reload the integration (Settings → Devices & services → Miele@LAN → ⋮ → Reload) to dismiss this.\n- If it keeps coming back: download the diagnostics (same menu → Download diagnostics) and report it. If the appliance's firmware now signs differently, its messages are no longer checked after the reload, so this does not repeat."
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Miele@LAN ignored a message from your {appliance}",
+            "description": "A status message from your {appliance} arrived with a signature that does not match your Miele household key, so Miele@LAN did not act on it. It could have been altered or sent by another device on your network.\n\nNothing stops working: Miele@LAN asks the appliance for its status directly instead (every few seconds while a programme runs), and the Miele app is not affected.\n\nWhat to do:\n- Once: nothing. Close this with Ignore, or reload the integration; it comes back only if it happens again.\n- If it keeps coming back after a firmware update of the appliance, its firmware probably signs messages differently now. Select Submit to stop checking until the appliances' messages verify again.\n- If it keeps coming back without one: download the diagnostics (Settings → Devices & services → Miele@LAN → ⋮ → Download diagnostics) and report it."
+          }
+        }
+      }
     }
   }
 }

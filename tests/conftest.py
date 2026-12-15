@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from custom_components.miele_lan import addresses  # noqa: E402
+from custom_components.miele_lan import addresses, push_trust  # noqa: E402
 from tests.support import make_coordinator  # noqa: E402
 
 
@@ -32,14 +32,16 @@ class _MemoryStore:
 
 @pytest.fixture(autouse=True)
 def stored_addresses(monkeypatch) -> dict:
-    """The remembered appliance addresses, as stored: {storage key: {fab: ip}}.
+    """What the integration stores, by storage key: the remembered appliance
+    addresses ({fab: ip}) and the appliances whose pushes are trusted ([fab]).
 
     Every test gets a fresh, empty store; nothing is written to disk.
     """
     files: dict = {}
-    monkeypatch.setattr(
-        addresses, "Store", lambda hass, version, key: _MemoryStore(files, key)
-    )
+    for module in (addresses, push_trust):
+        monkeypatch.setattr(
+            module, "Store", lambda hass, version, key: _MemoryStore(files, key)
+        )
     return files
 
 

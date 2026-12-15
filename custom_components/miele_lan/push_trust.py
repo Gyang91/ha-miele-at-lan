@@ -7,11 +7,18 @@ altered, by someone on the LAN. Stage 1 recorded how real appliances sign
 signs its own requests with). This module acts on it, in a way that cannot
 cost a real push:
 
-* Each appliance first earns trust: after every start, its pushes are only
-  checked once TRUST_AFTER of them in a row were verified. One push that
+* Each appliance first earns trust: its pushes are only checked once
+  TRUST_AFTER of them in a row were verified. Until then, one push that
   does not verify keeps that appliance unchecked for the rest of the run,
-  so an appliance that signs differently (another model, a firmware update)
-  is never rejected.
+  so an appliance that signs differently (another model) is never
+  rejected.
+* Trust, once earned, is remembered across restarts (`trusted`, and
+  `on_change` to store it). Otherwise every restart reopened the window:
+  pushes were acted on unchecked until TRUST_AFTER had verified, and one
+  forged push sent then switched checking off until the next restart.
+  An appliance whose firmware starts signing differently is then rejected
+  instead, falls back to polling, and the repair lets the user `forget`
+  the remembered trust.
 * A trusted appliance's push is rejected when its signature does not verify,
   or when it repeats a recent push exactly.
 
@@ -25,23 +32,30 @@ real state back, and costs at most one debounced request.
 What this does not do (from the upstream review): a push captured before
 the last restart, or more than RECENT_SIGNATURES pushes ago, still verifies,
 since the Date is signed but not checked for freshness (module clocks are
-not reliable enough yet; the listener records how far they are off). Trust
-is earned anew after every start, and one push that does not verify before
-that exempts the appliance for the run.
+not reliable enough yet; the listener records how far they are off). An
+appliance that has never earned trust (newly added, or forgotten) is still
+exempted for the run by one push that does not verify.
 """
 
 from __future__ import annotations
 
 import logging
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+
+from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
 TRUST_AFTER = 20
 # Recent signatures kept per appliance to spot an exact repeat.
 RECENT_SIGNATURES = 256
+
+STORAGE_VERSION = 1
 
 REJECTED_SIGNATURE = "signature"
 REJECTED_REPLAY = "replay"
@@ -60,9 +74,42 @@ class _Appliance:
 class PushTrust:
     """Decides per appliance whether a decrypted push is acted on."""
 
-    def __init__(self, on_reject: Callable[[str, str], None] | None = None) -> None:
-        self._appliances: dict[str, _Appliance] = {}
+    def __init__(
+        self,
+        on_reject: Callable[[str, str], None] | None = None,
+        *,
+        trusted: Iterable[str] = (),
+        on_change: Callable[[frozenset[str]], None] | None = None,
+    ) -> None:
+        # Appliances that earned trust in an earlier run are checked at once.
+        self._appliances: dict[str, _Appliance] = {
+            fab: _Appliance(trusted=True) for fab in trusted
+        }
         self._on_reject = on_reject
+        self._on_change = on_change
+
+    @property
+    def trusted(self) -> frozenset[str]:
+        """The appliances whose pushes are checked, to remember across restarts."""
+        return frozenset(fab for fab, a in self._appliances.items() if a.trusted)
+
+    def forget(self) -> None:
+        """Start over: every appliance earns trust again (the repair's fix).
+
+        For an appliance whose firmware now signs differently: it stops
+        being rejected, and is exempted again by its first push that does
+        not verify.
+        """
+        self._appliances.clear()
+        self._changed()
+
+    def _changed(self) -> None:
+        if self._on_change is None:
+            return
+        try:
+            self._on_change(self.trusted)
+        except Exception:  # noqa: BLE001 - storing must never break push handling
+            _LOGGER.exception("remembering which appliances are trusted failed")
 
     def check(self, fab: str, *, verified: bool, signature: str) -> str | None:
         """Return why the push is rejected, or None to act on it."""
@@ -94,6 +141,7 @@ class PushTrust:
         if not appliance.exempt and appliance.verified_in_a_row >= TRUST_AFTER:
             appliance.trusted = True
             _LOGGER.info("[%s] pushes verified; rejecting unsigned and repeated pushes", fab)
+            self._changed()
 
     def _reject(self, fab: str, appliance: _Appliance, reason: str) -> str:
         appliance.rejected[reason] = appliance.rejected.get(reason, 0) + 1
@@ -116,3 +164,26 @@ class PushTrust:
             "exempt": appliance.exempt,
             "rejected": dict(appliance.rejected),
         }
+
+
+class RememberedTrust:
+    """Which appliances of one entry have earned trust, across restarts."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        self._store: Store[list[str]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.push_trust"
+        )
+
+    async def async_load(self) -> frozenset[str]:
+        """The remembered appliances; empty when nothing was stored yet."""
+        stored = await self._store.async_load()
+        if not isinstance(stored, list):
+            return frozenset()
+        return frozenset(fab for fab in stored if isinstance(fab, str))
+
+    async def async_save(self, trusted: frozenset[str]) -> None:
+        await self._store.async_save(sorted(trusted))
+
+    async def async_remove(self) -> None:
+        """Forget them all (the entry is being removed)."""
+        await self._store.async_remove()

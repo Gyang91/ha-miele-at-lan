@@ -155,6 +155,7 @@ def test_removing_the_entry_deletes_every_appliance_issue(
 
     assert sorted(deleted) == sorted([
         "unenrolled_devices_entry",
+        "push_rejected_entry",
         *issue_ids("entry", FAB),
         *issue_ids("entry", "000000000002"),
         *issue_ids("entry", "000000000003"),
