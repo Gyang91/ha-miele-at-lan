@@ -23,6 +23,7 @@ from .const import (
     TWINDOS_FAMILY,
     WINE_FAMILY,
     MieleAppliance,
+    mobile_start_on,
     remote_enable_slot,
 )
 from .coordinator import MieleLanCoordinator, MieleLanData
@@ -161,7 +162,7 @@ BINARY_SENSOR_TYPES: tuple[MieleLanBinarySensorDef, ...] = (
         description=MieleLanBinarySensorDescription(
             key="mobile_start",
             translation_key="mobile_start",
-            is_on_fn=lambda s: remote_enable_slot(s, 2, bool, absent=False),
+            is_on_fn=mobile_start_on,
         ),
     ),
     # SuperCool — fridges. Read-only on LAN by firmware policy on K7000
