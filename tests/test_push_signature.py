@@ -32,13 +32,13 @@ DATE = "Sat, 28 Nov 2026 23:00:00 GMT"
 BODY = json.dumps({"Resource": "/State", "Content": {"Status": 5}}).encode()
 
 
-def _signed_push(*, host: str = HOST, plain: bytes = BODY):
+def _signed_push(*, host: str = HOST, plain: bytes = BODY, date: str = DATE):
     """A push as an appliance would send it, signed like the integration signs."""
     padded = _miele_pad(plain)
     auth, iv = sign_request(
         "PUT", host,
         resource=PATH,
-        date=DATE,
+        date=date,
         group_id=bytes.fromhex(GROUP_ID),
         group_key=bytes.fromhex(GROUP_KEY),
         content_type=CTYPE,
@@ -50,7 +50,7 @@ def _signed_push(*, host: str = HOST, plain: bytes = BODY):
         "Host": HOST,
         "Content-Type": CTYPE,
         "Accept": ACCEPT,
-        "Date": DATE,
+        "Date": date,
         "Authorization": auth,
     }
     return headers, body, auth.split(":", 1)[1]
@@ -125,3 +125,14 @@ def test_how_far_the_module_clock_is_off_is_recorded() -> None:
     assert 28 <= _date_offset(ahead) <= 31
     assert _date_offset("not a date") is None
     assert _date_offset("") is None
+
+
+def test_a_verified_push_with_a_date_out_of_range_still_verifies() -> None:
+    """A signed Date with a year out of range made the clock offset raise
+    OverflowError outside the check's try: the listener answered 500 and
+    the push was lost (found in review of the upstream version)."""
+    listener = _listener()
+    headers, body, sig = _signed_push(date="Mon, 01 Jan 99999999999999999999 00:00:00 GMT")
+
+    assert listener._record_signature(_request(headers), headers, body, sig) is True
+    assert listener.signature_checks["checked"] == 1
