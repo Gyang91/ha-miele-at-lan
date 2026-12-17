@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.2](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.33.1...v1.33.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **push:** A verified push with a Date out of range is no longer lost ([b066a6a](https://github.com/Gyang91/ha-miele-at-lan/commit/b066a6a6d0015c8778a8cfab580e6a51416364b5))
+
 ## [1.33.1](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.33.0...v1.33.1) (2026-12-15)
 
 
