@@ -212,7 +212,8 @@ def _date_offset(date: str) -> float | None:
     """Seconds the push's Date header is ahead of local time; None if unreadable."""
     try:
         sent = parsedate_to_datetime(date)
-    except (TypeError, ValueError, IndexError):
+    except (TypeError, ValueError, IndexError, OverflowError):
+        # OverflowError: a year out of range, e.g. 99999999999999999999.
         return None
     if sent.tzinfo is None:
         return None
