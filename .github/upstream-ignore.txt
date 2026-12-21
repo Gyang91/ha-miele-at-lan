@@ -117,3 +117,10 @@ d93925a1980a36e5ea002ad08336e18330c1ccdd last-programme sensors from DWTDWM attr
 # Added by the Upstream sync workflow.
 41087d81891a4747446239763e832ba69efaf2ec release v1.50.0
 8f274a8877edee08c37881d81ec77f7341ea370d release v1.51.0
+461e44dde37d4591bc80660b62a0210b1ce9a84f already in the fork: setup deletes a failed appliance's pre-hash repair id (issue_ids(...)[1])
+4fc9182f7a45d2642c5637808e3fb89ec42d44e2 not ported: CM7 coffee machine programme and phase names; the fork has no CM7-specific support to build on
+a9bc9c172e16b8b1debaca46339321ce42ac9d24 not ported: CM7 message sensor; needs the DOP2 2/131 notifications read, which the fork does not have
+2ca6335bdbc32c7389f48d6da5d3cdcef205f7bc not ported: CM7 maintenance counters, part of the CM7 support above
+2ec84b8c08492653224a7552666bddd149353bb8 not ported: renames a CM7 message from a9bc9c1, which is not in the fork
+facb3131f4e91b394f50554ec5a93122b845e4c7 not ported: reads the CM7 message on push; builds on a9bc9c1, which is not in the fork
+22cddfb5019b9e9684dd9e8e37919dffd8e18011 not ported: option sensors for old-protocol dishwashers (Dop1 0x8907), a 1,000-line feature for appliances no fork user has reported; port as a whole if wanted
