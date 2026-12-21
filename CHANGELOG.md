@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.33.3](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.33.2...v1.33.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **binary_sensor:** Read Mobile start from RemoteStatus when RemoteEnable is missing ([d3608d7](https://github.com/Gyang91/ha-miele-at-lan/commit/d3608d7e8586af031182978edb09b9a6e25b61b6))
+* **fan:** Say that remote control is off when a hood command fails ([8f8cf73](https://github.com/Gyang91/ha-miele-at-lan/commit/8f8cf732bb3e8d10215fd40fcfa141fe3d6287af))
+* **services:** Leave serial numbers out of resource dumps ([e9166c1](https://github.com/Gyang91/ha-miele-at-lan/commit/e9166c1a749d89d2c1403af0137c751677903bf0))
+* **services:** Refuse programme selection on appliances where it starts a programme ([80e01f5](https://github.com/Gyang91/ha-miele-at-lan/commit/80e01f52a77bfc49e91ee9a99620377b74055d16))
+
 ## [1.33.2](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.33.1...v1.33.2) (2026-12-17)
 
 
