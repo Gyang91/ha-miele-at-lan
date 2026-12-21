@@ -224,7 +224,7 @@ logger:
     custom_components.miele_lan: debug
 ```
 
-**Raw data for bug reports.** Services `miele_lan.dump_dop2_leaf` (**Dump DOP2 leaf**) and `miele_lan.dump_rest_resource` (**Dump REST resource**) read one DOP2 leaf or REST resource and return it (read-only).
+**Raw data for bug reports.** Services `miele_lan.dump_dop2_leaf` (**Dump DOP2 leaf**) and `miele_lan.dump_rest_resource` (**Dump REST resource**) read one DOP2 leaf or REST resource and return it (read-only). In their result, every serial number of the household's appliances, and every `FabNumber` value, is replaced with `X` characters of the same length, so the result can be pasted into a public issue.
 
 **Answers show "mismatched" in diagnostics.** Under `answer_signature_checks`, Download diagnostics counts, per appliance and kind of answer (`State`, `Ident`, `DOP2`, ...), which signed form its answers use. This changes nothing for the appliance: answers are never refused. To help confirm how appliances sign them, if a kind only shows `mismatched`, find the real form from a packet capture, on your own machine: capture a minute of polling (`tcpdump -i any -s 0 -w miele.pcap host <appliance-ip> and port 80`, for example from the Advanced SSH & Web Terminal add-on), then run `python3 tools/check_answer_signature.py miele.pcap --config-entries /config/.storage/core.config_entries` from a copy of this repository (needs the `cryptography` package). Report only what it prints: it holds no key, no signature and no appliance data. Never share the capture together with your key.
 
@@ -242,7 +242,7 @@ Parser and protocol tests need no running Home Assistant.
 
 ## Fork changes
 
-Differences from upstream [tiehfood/ha-miele-at-lan](https://github.com/tiehfood/ha-miele-at-lan). The fork branched at v1.17.1 and takes upstream changes by cherry-pick, not merge; the upstream fixes that apply to this fork, up to v1.34.0, are included, and selected fixes from later releases up to v1.44.1 (programme names, cooling super modes, hob timers, dryer Hygiene dry, older warming drawers and coffee machines switched on the way the app does, the IP address on the device card). Later upstream releases restructured much of the code; the rest of them is not ported yet.
+Differences from upstream [tiehfood/ha-miele-at-lan](https://github.com/tiehfood/ha-miele-at-lan). The fork branched at v1.17.1 and takes upstream changes by cherry-pick, not merge; the upstream fixes that apply to this fork, up to v1.34.0, are included, and selected fixes from later releases up to v1.51.0 (for example programme names, cooling super modes, hob timers, dryer Hygiene dry, older warming drawers and coffee machines switched on the way the app does, the IP address on the device card). Later upstream releases restructured much of the code; the rest of them is not ported yet.
 
 | Area | Change |
 |---|---|
