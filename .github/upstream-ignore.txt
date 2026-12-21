@@ -113,3 +113,7 @@ d93925a1980a36e5ea002ad08336e18330c1ccdd last-programme sensors from DWTDWM attr
 7af636656b15daefb54736f05d9315aaecc1bfd0 release v1.48.0
 08edd590d5714d437850f1cee63936e927814b3a README only: the fork's extractor section already says it cannot be changed from Home Assistant nor the Miele app
 5f548375af6925a2dfb6596d1313faff1249afe6 release v1.49.0
+
+# Added by the Upstream sync workflow.
+41087d81891a4747446239763e832ba69efaf2ec release v1.50.0
+8f274a8877edee08c37881d81ec77f7341ea370d release v1.51.0
