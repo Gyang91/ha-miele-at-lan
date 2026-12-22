@@ -32,3 +32,17 @@ reason = "orjson comes from Home Assistant Core (test dependency only); no fixed
 id = "PYSEC-2026-4406"
 ignoreUntil = 2027-01-15
 reason = "orjson comes from Home Assistant Core (test dependency only); no fixed release yet"
+
+# Pillow 13.0.0 (the newest release): ImageMath integer division or modulo of
+# INT32_MIN by -1 crashes the process (SIGFPE). No fixed release yet; the fix
+# is merged upstream (python-pillow/Pillow#10641). Pillow comes from Home
+# Assistant Core, pinned exactly by the homeassistant package that
+# requirements_test.txt installs (2026.12.3 pins the same version); the
+# integration neither ships nor imports it and never runs ImageMath. When a
+# fixed Pillow is released and Home Assistant pins it, bump homeassistant in
+# requirements_test.txt and delete this entry.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-01-15
+reason = "Pillow comes from Home Assistant Core (test dependency only); no fixed release yet"
