@@ -1,6 +1,6 @@
 # Vulnerabilities reviewed and accepted for now. Both OSV-Scanner and the
 # pip-audit job (security-audit.yml) read this file, and both report each one
-# again after its ignoreUntil date: set the date, never leave one open-ended.
+# again after its effectiveUntil date: set the date, never leave one open-ended.
 
 # orjson 3.13.0 (the newest release, 2026-12-11): four advisories with no
 # fixed version yet. orjson is Home Assistant Core's own dependency, pinned
@@ -12,25 +12,25 @@
 [[IgnoredVulns]]
 # orjson.loads() reuses a cached key on a 64-bit hash collision.
 id = "PYSEC-2026-4403"
-ignoreUntil = 2027-01-15
+effectiveUntil = 2027-01-15
 reason = "orjson comes from Home Assistant Core (test dependency only); no fixed release yet"
 
 [[IgnoredVulns]]
 # orjson.dumps() heap overflow on lists/tuples in compact format.
 id = "PYSEC-2026-4404"
-ignoreUntil = 2027-01-15
+effectiveUntil = 2027-01-15
 reason = "orjson comes from Home Assistant Core (test dependency only); no fixed release yet"
 
 [[IgnoredVulns]]
 # orjson.loads() reads a released memoryview.
 id = "PYSEC-2026-4405"
-ignoreUntil = 2027-01-15
+effectiveUntil = 2027-01-15
 reason = "orjson comes from Home Assistant Core (test dependency only); no fixed release yet"
 
 [[IgnoredVulns]]
 # orjson.dumps() writes "]" past the buffer on nested arrays.
 id = "PYSEC-2026-4406"
-ignoreUntil = 2027-01-15
+effectiveUntil = 2027-01-15
 reason = "orjson comes from Home Assistant Core (test dependency only); no fixed release yet"
 
 # Pillow 13.0.0 (the newest release): ImageMath integer division or modulo of
@@ -44,5 +44,5 @@ reason = "orjson comes from Home Assistant Core (test dependency only); no fixed
 
 [[IgnoredVulns]]
 id = "GHSA-rr9w-vmjp-9cg9"
-ignoreUntil = 2027-01-15
+effectiveUntil = 2027-01-15
 reason = "Pillow comes from Home Assistant Core (test dependency only); no fixed release yet"
