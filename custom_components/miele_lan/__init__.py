@@ -400,6 +400,9 @@ async def _async_setup_cloud(
             on_reject=_on_push_rejected,
             trusted=trusted,
             on_trust_change=_on_trust_change,
+            # Looked up on each push: runtime.coordinators is rebound below
+            # and grows when an appliance is added later.
+            is_known_peer=lambda fab: fab in runtime.coordinators,
         )
         runtime.listener = listener
         try:
