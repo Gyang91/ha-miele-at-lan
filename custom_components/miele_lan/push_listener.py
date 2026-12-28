@@ -246,8 +246,16 @@ class MielePushListener:
         on_reject: Callable[[str, str], None] | None = None,
         trusted: Iterable[str] = (),
         on_trust_change: Callable[[frozenset[str]], None] | None = None,
+        is_known_peer: Callable[[str], bool] | None = None,
     ) -> None:
         self._our_fab = our_fab
+        # Whether a fab number is a set-up appliance, asked on each push (a
+        # callable, not the coordinator dict: setup rebinds that dict after
+        # the listener is built, and the recovery watcher adds appliances
+        # later). The fab number comes from the URL and takes any digits, so
+        # only set-up or trusted appliances are counted and checked; another
+        # one adds no entry, log line or diagnostics row. None checks all.
+        self._is_known_peer = is_known_peer
         # Stage 2: which pushes are acted on (push_trust.py).
         self.trust = PushTrust(on_reject, trusted=trusted, on_change=on_trust_change)
         self._group_id = group_id.upper()
@@ -442,6 +450,18 @@ class MielePushListener:
         gid, sig = rest.split(":", 1)
         return gid, sig
 
+    def _checks_peer(self, fab: str) -> bool:
+        """Whether this appliance's pushes are counted and checked: it is set
+        up, or it earned trust in an earlier run (checked even while it is
+        missing from this one). Its push is acted on either way."""
+        if self._is_known_peer is None or fab in self.trust.trusted:
+            return True
+        try:
+            return bool(self._is_known_peer(fab))
+        except Exception:  # noqa: BLE001 - checking must never break a push
+            _LOGGER.debug("could not tell whether %s is set up", fab, exc_info=True)
+            return True
+
     def _record_signature(
         self, request: web.Request, headers: dict[str, str], body: bytes, sig: str
     ) -> bool | None:
@@ -527,7 +547,7 @@ async def _handle_supervision_push(request: web.Request) -> web.Response:
     plain = None
     if gid.lower() == listener._group_id.lower() and sig and body:
         plain = _decrypt_push(listener._group_key, sig, body)
-    if plain is not None:
+    if plain is not None and listener._checks_peer(peer_fab):
         verified = listener._record_signature(request, headers, body, sig)
         if verified is not None and listener.trust.check(
             peer_fab, verified=verified, signature=sig

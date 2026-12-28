@@ -88,12 +88,15 @@ def push_document(resource: str = "/State/", content: dict | None = None) -> dic
 
 
 @contextlib.asynccontextmanager
-async def running_listener(on_push, zc: _RecordingZeroconf | None = None):
+async def running_listener(
+    on_push, zc: _RecordingZeroconf | None = None, **kwargs,
+):
     port = free_port()
     listener = MielePushListener(
         our_fab=HA_FAB, group_id=GROUP_ID, group_key=GROUP_KEY,
         host_ip="127.0.0.1", port=port, on_push=on_push,
         zeroconf=zc if zc is not None else _RecordingZeroconf([]),
+        **kwargs,
     )
     await listener.start()
     try:
@@ -424,3 +427,69 @@ async def test_subscription_create_numbers_slots_per_resource(loopback) -> None:
         f"http://{host}/Subscriptions/2/",
         f"http://{host}/Subscriptions/2/",
     ]
+
+
+# --- which appliances are counted --------------------------------------------------
+
+async def _push_from(base: str, peer: str, content: dict) -> None:
+    path = push_path(peer=peer)
+    headers, body = appliance_push(path, push_document(content=content))
+    await post(base, path, headers, body)
+
+
+@pytest.mark.asyncio
+async def test_only_set_up_appliances_are_counted(loopback) -> None:
+    """The peer fab comes from the URL and takes any digits: one that is not
+    set up adds no count and no trust entry. Its push is handled as before."""
+    recorder = _Recorder()
+    invented = "000000999999"
+
+    async with running_listener(recorder, is_known_peer=lambda fab: fab == FAB) as (
+        listener, base,
+    ):
+        await _push_from(base, FAB, {"Status": 5})
+        await _push_from(base, invented, {"Status": 6})
+
+    assert len(recorder.events) == 2
+    assert list(listener.signature_checks["by_appliance"]) == [FAB]
+    assert listener.trust.state(invented) == listener.trust.state("000000000002")
+
+
+@pytest.mark.asyncio
+async def test_an_appliance_set_up_after_the_listener_is_counted(loopback) -> None:
+    """Asked on each push: setup rebinds the coordinator dict after the
+    listener is built, and the recovery watcher adds appliances later."""
+    recorder = _Recorder()
+    runtime = SimpleNamespace(coordinators={})
+
+    async with running_listener(
+        recorder, is_known_peer=lambda fab: fab in runtime.coordinators,
+    ) as (listener, base):
+        await _push_from(base, FAB, {"Status": 5})
+        assert listener.signature_checks["by_appliance"] == {}
+        runtime.coordinators = {FAB: object()}
+        await _push_from(base, FAB, {"Status": 6})
+
+    assert len(recorder.events) == 2
+    assert list(listener.signature_checks["by_appliance"]) == [FAB]
+
+
+@pytest.mark.asyncio
+async def test_a_trusted_appliance_missing_from_this_run_is_still_checked(loopback) -> None:
+    """Trust earned in an earlier run is enforced while the appliance waits to
+    be set up again, so a forged push for it is not let through."""
+    recorder = _Recorder()
+    path = push_path()
+    headers, body = appliance_push(path, push_document())
+    headers["Authorization"] = headers["Authorization"][:-2] + (
+        "00" if not headers["Authorization"].endswith("00") else "11"
+    )
+
+    async with running_listener(
+        recorder, is_known_peer=lambda fab: False, trusted={FAB},
+    ) as (listener, base):
+        status, _headers, _reply = await post(base, path, headers, body)
+
+    assert status == 204
+    assert recorder.events == []
+    assert list(listener.signature_checks["by_appliance"]) == [FAB]
