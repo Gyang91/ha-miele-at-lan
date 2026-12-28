@@ -203,6 +203,8 @@ class LeafState:
 
     misses: int = 0
     answered: bool = False
+    # Read at least once in this run, whatever came back (diagnostics).
+    tried: bool = False
 
     @property
     def stopped(self) -> bool:
@@ -450,9 +452,13 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
 
         Per leaf, one of "not_applicable" (never read on this appliance),
         "not_tried" (not read yet, e.g. the appliance was off),
-        "no_answer_yet" (read, but only while asleep, which counts no miss),
-        "failing n/m" (failed n times, given up at m), "unsupported" (given
-        up for this run) or "answered".
+        "no_answer_yet" (read, but without an answer and without a counted
+        failure: the appliance was asleep, or a read that counts none failed,
+        as 2/119 and the hood settings count none), "failing n/m" (failed n
+        times, given up at m), "unsupported" (given up for this run, even
+        after an answer: 2/1585 is given up after DEVICE_CONTEXT_MAX_MISS_CYCLES
+        misses whether or not it answered before) or "answered". 2/1585 shows
+        "failing n/m" while misses run, even after an earlier answer.
         """
         dop2 = self._data.dop2
 
@@ -462,18 +468,21 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
         ) -> str:
             if not applicable:
                 return "not_applicable"
-            if answered:
-                return "answered"
+            # Given up wins: the read stopped, whatever it answered before.
             if unsupported:
                 return "unsupported"
+            # A miss streak wins over an earlier answer: only 2/1585 keeps
+            # counting after one (a LeafState stops counting once answered).
             if misses:
                 return f"failing {misses}/{max_misses}"
+            if answered:
+                return "answered"
             return "not_tried" if not tried else "no_answer_yet"
 
         def leaf(state: LeafState, applicable: bool, answered: bool) -> str:
             return report(
                 applicable, answered or state.answered, state.stopped,
-                tried=state.misses > 0, misses=state.misses,
+                tried=state.tried, misses=state.misses,
             )
 
         return {
@@ -969,6 +978,7 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
             or self._program_list_leaf.stopped
         ):
             return
+        self._program_list_leaf.tried = True
         try:
             st, body = await self.client.request(
                 "GET",
@@ -1039,6 +1049,7 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
             return
         self._dryer_options_tried_for = selection
         trigger = ", ".join(triggers)
+        self._dryer_options_leaf.tried = True
         try:
             st, body = await self.client.request(
                 "GET",
@@ -1094,6 +1105,7 @@ class MieleLanCoordinator(DataUpdateCoordinator[MieleLanData]):
             if now - self._notifications_last_try < DEVICE_CONTEXT_REFRESH_INTERVAL:
                 return
             self._notifications_last_try = now
+        self._notifications_leaf.tried = True
         try:
             st, body = await self.client.request(
                 "GET",

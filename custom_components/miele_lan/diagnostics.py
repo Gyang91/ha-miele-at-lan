@@ -15,22 +15,28 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from .const import (
+    CONF_ADVERTISE_ADDRESS,
     CONF_DEVICES,
     CONF_GROUP_ID,
     CONF_GROUP_KEY,
     CONF_HA_FAB,
     CONF_REFRESH_TOKEN,
     CONF_STATIC_IPS,
+    STATIC_IPS_TEXT_FIELD,
 )
 from .runtime import MieleLanConfigEntry
 
-# Credentials, the household, and anything that holds a serial number.
+# Credentials, the household, addresses, and anything that holds a serial
+# number. The static IPs (also as the options' text box) are keyed by
+# serial number, so they go whole.
 TO_REDACT = {
     CONF_GROUP_KEY,
     CONF_GROUP_ID,
     CONF_REFRESH_TOKEN,
     CONF_HA_FAB,
     CONF_STATIC_IPS,
+    STATIC_IPS_TEXT_FIELD,
+    CONF_ADVERTISE_ADDRESS,
     CONF_DEVICES,
     "fab_number",
     "xkm_fab_number",

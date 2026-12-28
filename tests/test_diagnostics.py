@@ -188,3 +188,63 @@ async def test_device_context_values_are_in_the_file(new_coordinator) -> None:
     assert context["program_energy_wh"] == 785
     # The whole file has to survive a JSON round trip.
     assert json.loads(json.dumps(result)) == result
+
+
+def _g7655(new_coordinator, client=None):
+    return new_coordinator(
+        client, "000000000099", publish=True,
+        ident=_ident("000000000099", "000789", MieleAppliance.DISHWASHER, "G7655", 4, ""),
+        state={"Status": 5},
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_read_given_up_or_failing_after_an_answer_says_so(new_coordinator) -> None:
+    """Given up, and a running miss streak, win over an earlier answer."""
+    from custom_components.miele_lan.coordinator import (
+        DEVICE_CONTEXT_MAX_MISS_CYCLES,
+        Notifications,
+    )
+
+    dishwasher = _g7655(new_coordinator)
+    dishwasher._device_context_answered = True
+    dishwasher._device_context_last_fetch = 0.0
+    dishwasher._device_context_miss_cycles = 1
+    assert dishwasher.leaf_status()["2/1585"] == f"failing 1/{DEVICE_CONTEXT_MAX_MISS_CYCLES}"
+    dishwasher._device_context_unsupported = True
+    assert dishwasher.leaf_status()["2/1585"] == "unsupported"
+
+    dishwasher._data.notifications = Notifications()
+    assert dishwasher.leaf_status()["2/131"] == "answered"
+    dishwasher._notifications_leaf.unsupported()
+    assert dishwasher.leaf_status()["2/131"] == "unsupported"
+
+
+@pytest.mark.asyncio
+async def test_a_read_while_asleep_counts_as_tried(new_coordinator) -> None:
+    """An empty 500 is a sleeping module: no miss is counted, but it was read."""
+    from unittest.mock import AsyncMock
+
+    client = SimpleNamespace(request=AsyncMock(return_value=(500, b"")))
+    dishwasher = _g7655(new_coordinator, client)
+    assert dishwasher.leaf_status()["2/131"] == "not_tried"
+
+    await dishwasher._maybe_refresh_notifications()
+
+    assert client.request.await_count == 1
+    assert dishwasher._notifications_leaf.misses == 0
+    assert dishwasher.leaf_status()["2/131"] == "no_answer_yet"
+
+
+@pytest.mark.asyncio
+async def test_addresses_typed_into_the_options_are_hidden(new_coordinator) -> None:
+    entry = _entry({})
+    entry.options = {
+        "static_ips_text": f"{WASHER_FAB}=192.0.2.20",
+        "advertise_address": "192.0.2.5",
+    }
+
+    text = json.dumps(await _diagnostics(entry))
+
+    for secret in (WASHER_FAB, "192.0.2.20", "192.0.2.5"):
+        assert secret not in text
