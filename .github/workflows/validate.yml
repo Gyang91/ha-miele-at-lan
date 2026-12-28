@@ -21,10 +21,21 @@ jobs:
     if: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Both validators run as Docker images, pinned by digest: the actions
+      # hacs/action@main and home-assistant/actions/hassfest@master only
+      # pull a moving tag, so pinning their commit would pin nothing. Dependabot
+      # cannot update a digest; refresh both by hand every month or two
+      # (hassfest checks against current Home Assistant rules), e.g.
+      #   docker buildx imagetools inspect ghcr.io/hacs/action:main
+      #   docker buildx imagetools inspect ghcr.io/home-assistant/hassfest:latest
+      # and copy the "Digest:" line. Pinned 2026-12-28.
       - name: HACS validation
-        uses: hacs/action@main
+        # The inputs hacs/action's action.yml passes, defaults included.
+        uses: docker://ghcr.io/hacs/action@sha256:cd00fe11ceb74bd469c8511c32d37020c6bb42542d42d37a75be0878c28912a1
         with:
           category: integration
+          comment: "true"
+          github_token: ${{ github.token }}
 
   hassfest:
     name: Hassfest
@@ -32,4 +43,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Hassfest validation
-        uses: home-assistant/actions/hassfest@master
+        # What home-assistant/actions/hassfest runs, at a pinned digest (see
+        # the HACS job).
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/github/workspace"
+          ghcr.io/home-assistant/hassfest@sha256:5704adf8b90419c5ea971d6410e2eb06660bd10a6c0c962b4d5e8a2bd832aa9f
