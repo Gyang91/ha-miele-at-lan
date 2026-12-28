@@ -69,8 +69,21 @@ jobs:
           # Delete the head branch here: the repository's "Automatically
           # delete head branches" setting does not apply to merges made with
           # GITHUB_TOKEN.
-          gh pr merge "$PR" --repo "$REPO" "$METHOD" --match-head-commit "$SHA" \
-            --delete-branch
+          # Two pull requests that turn green together race: the second merge
+          # is refused with "Base branch was modified" although it would
+          # merge cleanly, and nothing retries it. Try again a few times; a
+          # real conflict or a moved head still fails.
+          for attempt in 1 2 3 4 5; do
+            if out=$(gh pr merge "$PR" --repo "$REPO" "$METHOD" --match-head-commit "$SHA" \
+              --delete-branch 2>&1); then
+              echo "$out"; break
+            fi
+            echo "$out"
+            if [ "$attempt" = 5 ] || ! grep -q "Base branch was modified" <<<"$out"; then
+              exit 1
+            fi
+            sleep $((attempt * 15))
+          done
 
           # A merge made with GITHUB_TOKEN starts no push workflows, so start
           # Release explicitly; it decides whether there is anything to release.
