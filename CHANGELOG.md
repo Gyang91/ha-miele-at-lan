@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.33.4](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.33.3...v1.33.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **diagnostics:** A given-up or failing read says so, and addresses stay out ([5ff167a](https://github.com/Gyang91/ha-miele-at-lan/commit/5ff167abc10f07d80b604168a335c893f9919b66))
+* **push:** Count and check only set-up or trusted appliances ([effea84](https://github.com/Gyang91/ha-miele-at-lan/commit/effea84140887e72a11f7bb6604cf02065f5bc08))
+
 ## [1.33.3](https://github.com/Gyang91/ha-miele-at-lan/compare/v1.33.2...v1.33.3) (2026-12-21)
 
 
